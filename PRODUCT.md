@@ -30,6 +30,8 @@ Live at **groovelog.live**.
 
 **Lead claim: your diary is a portrait of you as a listener.** Every album you log, rate and review builds a public musical identity: the diary, the profile, the stats.
 
+**Wording (owner, Dec 2026):** never say "diary" in anything a visitor sees; say "log" ("Start your log", "A log, not a feed."). "Diary" in this file is internal shorthand only.
+
 **Second claim: track-by-track ratings.** Rate every song on an album, not just the album as a whole. Groovelog's entry model supports per-track ratings (see `apps/web/components/entry/TrackRatingsList.tsx`), and this is a concrete mechanism to show off.
 
 Open: how strongly the social "follow taste you trust" angle should feature next to these two.

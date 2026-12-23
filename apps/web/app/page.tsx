@@ -1,34 +1,33 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { Bricolage_Grotesque, Schibsted_Grotesk, Fragment_Mono } from "next/font/google";
 import { Navbar } from "@/components/layout/Navbar";
 import { CoverWall } from "@/components/landing/CoverWall";
 import { ShowcaseSheet, TrySheet } from "@/components/landing/EntrySheet";
 import { HalfStarRating } from "@/components/rating/HalfStarRating";
 import { UserAvatar } from "@/components/social/UserAvatar";
+import { redesignFonts } from "@/lib/fonts";
 import { getLandingData, type DiaryRow, type ReviewCard } from "@/lib/landing";
 
-const display = Bricolage_Grotesque({ subsets: ["latin"], weight: ["600", "700", "800"], variable: "--font-landing-display", display: "swap" });
-const body = Schibsted_Grotesk({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-landing-body", display: "swap" });
-const mono = Fragment_Mono({ subsets: ["latin"], weight: "400", variable: "--font-landing-mono", display: "swap" });
 
 const BASE_URL = process.env["NEXT_PUBLIC_APP_URL"] ?? "http://localhost:3000";
 
 export const revalidate = 600;
 
 export const metadata: Metadata = {
-  title: "Groovelog: a diary for every album you’ve got an opinion about",
+  title: "Groovelog: a log for every album you’ve got an opinion about",
   description:
-    "Rate albums and every track on them, write as much or as little as you like, and keep it all in a dated diary anyone can read.",
+    "Rate albums and every track on them, write as much or as little as you like, and keep it all in a dated log anyone can read.",
   alternates: { canonical: BASE_URL },
 };
 
-function PrimaryCta({ children = "Start your diary" }: { children?: React.ReactNode }) {
+function PrimaryCta({ children = "Start your log", size = "md" }: { children?: React.ReactNode; size?: "md" | "lg" }) {
   return (
     <Link
       href="/register"
-      className="inline-flex items-center justify-center h-12 px-6 rounded-sm bg-accent-gold text-text-inverse text-base font-semibold hover:bg-accent-amber transition-colors"
+      className={`inline-flex items-center justify-center rounded-sm bg-accent-gold text-text-inverse font-semibold hover:bg-accent-amber transition-colors ${
+        size === "lg" ? "h-14 px-8 text-lg" : "h-12 px-6 text-base"
+      }`}
     >
       {children}
     </Link>
@@ -51,7 +50,7 @@ function Diary({ rows, owner }: { rows: DiaryRow[]; owner: { username: string; d
     <section className="border-t border-border-default">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 py-24 grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div>
-          <SectionHeading title="A diary, not a feed.">
+          <SectionHeading title="A log, not a feed.">
             Every entry is dated, so a profile reads like a record of what someone was listening to, and when. This is{" "}
             {owner.displayName}’s, as it stands today.
           </SectionHeading>
@@ -59,7 +58,7 @@ function Diary({ rows, owner }: { rows: DiaryRow[]; owner: { username: string; d
             href={`/user/${owner.username}`}
             className="mt-6 inline-flex text-sm font-semibold text-accent-gold hover:underline underline-offset-4"
           >
-            See the whole diary
+            See the whole log
           </Link>
         </div>
         <ol className="border-t border-border-default">
@@ -145,7 +144,7 @@ export default async function LandingPage() {
 
   return (
     <div
-      className={`${display.variable} ${body.variable} ${mono.variable} landing min-h-screen bg-bg-base`}
+      className={`${redesignFonts} landing min-h-screen bg-bg-base`}
     >
       <Navbar />
 
@@ -154,26 +153,21 @@ export default async function LandingPage() {
         <CoverWall covers={wall} />
         <div className="landing-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
         <div
-          className="pointer-events-none relative z-10 mx-auto flex max-w-7xl flex-col justify-end px-4 sm:px-6 pb-14 sm:pb-20 pt-[52vw] sm:pt-48"
+          className="pointer-events-none relative z-10 mx-auto flex max-w-7xl flex-col justify-end px-4 sm:px-6 pb-16 sm:pb-[18vh] lg:pb-[24vh] pt-[52vw] sm:pt-40"
           style={{ minHeight: "calc(100svh - 3.5rem)" }}
         >
           <div className="pointer-events-auto max-w-[46rem]">
             <h1 className="font-display text-[clamp(2.6rem,6.2vw,5.25rem)] font-extrabold leading-[0.94] tracking-[-0.035em] text-text-primary text-balance">
-              Every album you’ve ever had an opinion about, in one diary.
+              Rate every album you’ve ever had an opinion about.
             </h1>
-            <p className="mt-6 max-w-[34rem] text-lg sm:text-xl leading-relaxed text-text-secondary text-pretty">
-              Rate the record, then every track on it. Write a line or a whole essay. Groovelog keeps it dated, on a
-              profile anyone can read.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <PrimaryCta />
+            <div className="mt-10 flex flex-wrap items-center gap-3">
+              <PrimaryCta size="lg" />
               <Link
                 href="/login"
-                className="inline-flex items-center justify-center h-12 px-6 rounded-sm border border-border-strong text-base font-semibold text-text-primary hover:bg-bg-elevated transition-colors"
+                className="inline-flex items-center justify-center h-14 px-8 rounded-sm border border-border-strong text-lg font-semibold text-text-primary hover:bg-bg-elevated transition-colors"
               >
                 Log in
               </Link>
-              <span className="text-sm text-text-secondary sm:ml-2">Free. Half-stars allowed.</span>
             </div>
           </div>
         </div>
@@ -184,12 +178,7 @@ export default async function LandingPage() {
         <section className="border-t border-border-default">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 py-24 grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
             <div>
-              <SectionHeading title="Rate the album. Then rate every track on it.">
-                Your overall score is your verdict. The track ratings show your working.{" "}
-                {showcase
-                  ? `This is a real entry from ${showcase.user.displayName}’s diary.`
-                  : "Try it on a real record below."}
-              </SectionHeading>
+              <SectionHeading title="Rate the album. Then rate every track on it." />
               <div className="mt-10 max-w-[26rem]">
                 <div className="relative aspect-square w-full overflow-hidden bg-bg-elevated">
                   {featuredAlbum.coverUrl && (

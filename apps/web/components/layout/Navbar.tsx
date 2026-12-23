@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { Search, Menu, X, Rss, Users, PenLine } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { UserAvatar } from "@/components/social/UserAvatar";
@@ -12,16 +12,16 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 export function Navbar() {
-  const router = useRouter();
   const { data: user } = trpc.auth.me.useQuery();
-  const utils = trpc.useUtils();
   const [menuOpen, setMenuOpen] = useState(false);
+  // The search page has its own big search box, so the navbar one steps aside there.
+  const showSearch = usePathname() !== "/search";
 
   const logoutMutation = trpc.auth.logout.useMutation({
     onSuccess: async () => {
       setMenuOpen(false);
-      await utils.auth.me.invalidate();
-      router.push("/login");
+      // Full page load so no page keeps showing the logged-in view.
+      window.location.assign("/");
     },
     onError: () => toast.error("Failed to sign out"),
   });
@@ -29,7 +29,7 @@ export function Navbar() {
   const closeMenu = () => setMenuOpen(false);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border-default bg-bg-base/90 backdrop-blur-md">
+    <header className="sticky top-0 z-50 border-b border-border-default bg-bg-base">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="flex h-14 items-center justify-between gap-4">
           {/* Logo */}
@@ -61,10 +61,6 @@ export function Navbar() {
               <Rss className="h-3.5 w-3.5" />
               Feed
             </NavLink>
-            <NavLink href="/search">
-              <Search className="h-3.5 w-3.5" />
-              Search
-            </NavLink>
             <NavLink href="/search?type=people">
               <Users className="h-3.5 w-3.5" />
               People
@@ -80,6 +76,16 @@ export function Navbar() {
 
           {/* Right side */}
           <div className="flex items-center gap-2">
+            {showSearch && <NavSearch />}
+            {showSearch && (
+              <Link
+                href="/search"
+                aria-label="Search"
+                className="lg:hidden flex items-center justify-center h-8 w-8 rounded-md text-text-secondary hover:text-text-primary hover:bg-bg-elevated transition-colors"
+              >
+                <Search className="h-5 w-5" />
+              </Link>
+            )}
             {user ? (
               <>
                 <Link href={`/user/${user.username}`} className="flex-shrink-0" onClick={closeMenu}>
@@ -169,7 +175,7 @@ export function Navbar() {
                     onClick={closeMenu}
                     className="flex-1 text-center py-2 rounded-md text-sm text-text-secondary hover:text-text-primary hover:bg-bg-elevated transition-colors"
                   >
-                    Sign in
+                    Log in
                   </Link>
                   <Link
                     href="/register"
@@ -185,6 +191,28 @@ export function Navbar() {
         </div>
       )}
     </header>
+  );
+}
+
+/** Plain GET form: submitting opens the search page with album results. */
+function NavSearch() {
+  return (
+    <form action="/search" method="get" role="search" className="relative hidden lg:block mr-2">
+      <input type="hidden" name="type" value="album" />
+      <label htmlFor="nav-search" className="sr-only">
+        Search for an album
+      </label>
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
+      <input
+        id="nav-search"
+        type="search"
+        name="q"
+        required
+        placeholder="Search albums…"
+        autoComplete="off"
+        className="h-9 w-56 xl:w-72 rounded-md border border-border-default bg-bg-elevated pl-9 pr-3 text-sm text-text-primary placeholder:text-text-secondary hover:border-border-strong focus:border-accent-gold focus:outline-none focus:ring-1 focus:ring-accent-gold transition-colors"
+      />
+    </form>
   );
 }
 

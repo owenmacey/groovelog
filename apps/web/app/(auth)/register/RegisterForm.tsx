@@ -1,64 +1,40 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { displayNameSchema } from "@groovelog/validators";
+import { signInWithEmail } from "@/lib/sign-in";
 
 const USERNAME_REGEX = /^[a-zA-Z0-9._]+$/;
 
 function validateUsername(value: string): string | null {
-  if (value.length < 3) return "Username must be at least 3 characters";
-  if (value.length > 30) return "Username must be 30 characters or fewer";
-  if (!USERNAME_REGEX.test(value))
-    return "Letters, numbers, underscores, and periods only — no spaces or special characters";
+  if (value.length < 3) return "Usernames need at least 3 characters.";
+  if (value.length > 30) return "Usernames can be 30 characters at most.";
+  if (!USERNAME_REGEX.test(value)) return "Use letters, numbers, underscores and full stops only. No spaces.";
   return null;
 }
 
 export function RegisterForm() {
-  const router = useRouter();
-  const utils = trpc.useUtils();
-
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
-  const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [usernameTouched, setUsernameTouched] = useState(false);
 
-  async function signIn(email: string, password: string) {
-    setIsSigningIn(true);
-    try {
-      const res = await fetch("/api/auth/sign-in/email", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Origin": window.location.origin,
-        },
-        body: JSON.stringify({ email, password }),
-        credentials: "include",
-      });
-      if (!res.ok) {
-        router.push("/login");
-        return;
-      }
-      await utils.auth.me.invalidate();
-      router.push("/feed");
-    } catch {
-      router.push("/login");
-    } finally {
-      setIsSigningIn(false);
-    }
-  }
-
   const registerMutation = trpc.auth.register.useMutation({
     onSuccess: async () => {
-      await signIn(email, password);
+      // The account exists now; log straight in rather than making people do it by hand.
+      setIsSigningIn(true);
+      const result = await signInWithEmail(email, password);
+      if (result.ok) {
+        window.location.assign("/feed");
+      } else {
+        window.location.assign("/login?registered=1");
+      }
     },
     onError: (err) => {
       const msg = err.message;
@@ -66,6 +42,8 @@ export function RegisterForm() {
         setFieldErrors((prev) => ({ ...prev, username: msg }));
       } else if (msg.includes("email")) {
         setFieldErrors((prev) => ({ ...prev, email: msg }));
+      } else if (err.data?.code === "INTERNAL_SERVER_ERROR") {
+        setFormError("Something went wrong on our end. Your account wasn’t created. Try again in a minute.");
       } else {
         setFormError(msg);
       }
@@ -88,32 +66,27 @@ export function RegisterForm() {
       setFieldErrors((prev) => ({ ...prev, username: usernameErr }));
       return;
     }
-    const trimmedDisplayName = displayName.trim();
-    if (trimmedDisplayName) {
-      const result = displayNameSchema.safeParse(trimmedDisplayName);
-      if (!result.success) {
-        setFieldErrors((prev) => ({
-          ...prev,
-          displayName: result.error.errors[0]?.message ?? "Invalid display name",
-        }));
-        return;
-      }
+    if (password.length < 8) {
+      setFieldErrors((prev) => ({ ...prev, password: "Passwords need at least 8 characters." }));
+      return;
     }
     setFieldErrors({});
     setFormError(null);
-    registerMutation.mutate({
-      email,
-      username,
-      password,
-      displayName: trimmedDisplayName || undefined,
-    });
+    registerMutation.mutate({ email, username, password });
   }
 
   const isPending = registerMutation.isPending || isSigningIn;
 
   return (
-    <div className="rounded-lg bg-bg-surface border border-border-default p-6 space-y-5">
-      <form onSubmit={handleSubmit} className="space-y-4">
+    <div>
+      <h1 className="font-display text-[2.5rem] font-bold leading-[1.02] tracking-[-0.03em] text-text-primary">
+        Start your log
+      </h1>
+      <p className="mt-3 text-base leading-relaxed text-text-secondary">
+        Three fields, then you’re in. Your username is the address of your profile.
+      </p>
+
+      <form onSubmit={handleSubmit} className="mt-8 space-y-4">
         <Input
           label="Email"
           type="email"
@@ -122,7 +95,7 @@ export function RegisterForm() {
           placeholder="you@example.com"
           autoComplete="email"
           required
-          error={fieldErrors["email"]}
+          error={fieldErrors["email"] || undefined}
         />
         <Input
           label="Username"
@@ -130,62 +103,51 @@ export function RegisterForm() {
           value={username}
           onChange={(e) => handleUsernameChange(e.target.value)}
           onBlur={() => {
+            if (!username) return;
             setUsernameTouched(true);
             const err = validateUsername(username);
             if (err) setFieldErrors((prev) => ({ ...prev, username: err }));
           }}
           placeholder="yourhandle"
           autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
           required
-          hint="Letters, numbers, underscores, and periods · 3–30 characters"
+          hint={username && !fieldErrors["username"] ? `Your profile will be /user/${username}` : "3 to 30 characters"}
           error={fieldErrors["username"] || undefined}
-        />
-        <Input
-          label="Display name"
-          type="text"
-          value={displayName}
-          onChange={(e) => {
-            setDisplayName(e.target.value);
-            setFieldErrors((prev) => ({ ...prev, displayName: "" }));
-          }}
-          placeholder="Optional — defaults to username"
-          autoComplete="name"
-          maxLength={100}
-          error={fieldErrors["displayName"] || undefined}
         />
         <Input
           label="Password"
           type="password"
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="••••••••"
+          onChange={(e) => {
+            setPassword(e.target.value);
+            if (fieldErrors["password"]) setFieldErrors((prev) => ({ ...prev, password: "" }));
+          }}
           autoComplete="new-password"
           required
           hint="At least 8 characters"
-          error={fieldErrors["password"]}
+          error={fieldErrors["password"] || undefined}
         />
 
         {formError && (
-          <p className="text-sm text-error">{formError}</p>
+          <p role="alert" className="text-sm text-error">
+            {formError}
+          </p>
         )}
 
-        <Button
-          type="submit"
-          className="w-full"
-          size="lg"
-          loading={isPending}
-        >
-          Create account
+        <Button type="submit" className="w-full" size="lg" loading={isPending}>
+          {isSigningIn ? "Logging you in" : "Create account"}
         </Button>
       </form>
 
-      <p className="text-center text-sm text-text-secondary">
-        Already have an account?{" "}
+      <p className="mt-8 text-sm text-text-secondary">
+        Already keeping one?{" "}
         <Link
           href="/login"
-          className="text-accent-gold hover:text-accent-amber transition-colors"
+          className="font-semibold text-accent-gold underline-offset-4 hover:text-accent-amber hover:underline"
         >
-          Sign in
+          Log in
         </Link>
       </p>
     </div>

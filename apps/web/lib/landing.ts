@@ -94,7 +94,7 @@ function cleanTitle(title: string): string {
   return title.replace(/\s*[([][^)\]]*(deluxe|edition|remaster|anniversary|version|expanded)[^)\]]*[)\]]/gi, "").trim();
 }
 
-const getCuratedCovers = unstable_cache(
+export const getCuratedCovers = unstable_cache(
   async (): Promise<WallCover[]> => {
     const access_token = await getSpotifyToken();
     if (!access_token) return [];

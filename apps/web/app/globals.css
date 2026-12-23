@@ -198,3 +198,14 @@ img {
     animation: none;
   }
 }
+
+/* Auth pages: the cover wall fades into the form column. */
+.auth-scrim {
+  background: linear-gradient(to top, var(--bg-base) 0%, rgba(13, 12, 10, 0.55) 55%, rgba(13, 12, 10, 0.25) 100%);
+}
+
+@media (min-width: 1024px) {
+  .auth-scrim {
+    background: linear-gradient(90deg, rgba(13, 12, 10, 0.15) 0%, rgba(13, 12, 10, 0.4) 65%, var(--bg-base) 100%);
+  }
+}

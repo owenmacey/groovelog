@@ -176,7 +176,7 @@ export function TrySheet({ album }: { album: TryAlbum }) {
           href="/register"
           className="inline-flex items-center h-12 px-6 rounded-sm bg-accent-gold text-text-inverse font-semibold hover:bg-accent-amber transition-colors"
         >
-          {rated.length > 0 ? "Keep a diary like this" : "Start your diary"}
+          {rated.length > 0 ? "Keep a log like this" : "Start your log"}
         </Link>
         {rated.length > 0 && (
           <p className="text-sm text-text-secondary">You’d have to rate it again after joining. Sorry.</p>

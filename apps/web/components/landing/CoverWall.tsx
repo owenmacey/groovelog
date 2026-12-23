@@ -1,22 +1,32 @@
 import Image from "next/image";
 import type { WallCover } from "@/lib/landing";
 
-const COLS = 8;
 
 /**
  * Full-bleed wall of real album covers behind the hero.
  * Covers resolve in one diagonal sweep on load (see .wall-cover in globals.css);
  * each one names its album on hover, so the wall reads as real records, not texture.
  */
-export function CoverWall({ covers }: { covers: WallCover[] }) {
+export function CoverWall({
+  covers,
+  cols = 8,
+  gridClassName = "grid-cols-4 sm:grid-cols-6 lg:grid-cols-8",
+  sizes = "(min-width: 1024px) 12.5vw, (min-width: 640px) 17vw, 25vw",
+}: {
+  covers: WallCover[];
+  /** Widest column count, used to stagger the load sweep diagonally. */
+  cols?: number;
+  gridClassName?: string;
+  sizes?: string;
+}) {
   if (covers.length === 0) return null;
 
   return (
     <div className="landing-wall absolute inset-0 overflow-hidden" aria-hidden="true">
-      <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-8 gap-px bg-bg-base">
+      <div className={`grid ${gridClassName} gap-px bg-bg-base`}>
         {covers.map((cover, i) => {
-          const col = i % COLS;
-          const row = Math.floor(i / COLS);
+          const col = i % cols;
+          const row = Math.floor(i / cols);
           return (
             <div
               key={cover.key}
@@ -27,7 +37,7 @@ export function CoverWall({ covers }: { covers: WallCover[] }) {
                 src={cover.coverUrl}
                 alt=""
                 fill
-                sizes="(min-width: 1024px) 12.5vw, (min-width: 640px) 17vw, 25vw"
+                sizes={sizes}
                 className="object-cover transition-[filter,transform] duration-500 ease-out group-hover:scale-[1.03] group-hover:brightness-110"
                 priority={i < 16}
               />

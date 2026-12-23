@@ -1,17 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { toast } from "sonner";
-import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { safeRedirect } from "@/lib/redirect";
+import { signInWithEmail } from "@/lib/sign-in";
 
 export function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const utils = trpc.useUtils();
+  const justRegistered = searchParams.get("registered") === "1";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
@@ -21,38 +20,30 @@ export function LoginForm() {
     e.preventDefault();
     setFormError(null);
     setIsLoading(true);
-    try {
-      const res = await fetch("/api/auth/sign-in/email", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Origin": window.location.origin,
-        },
-        body: JSON.stringify({ email, password }),
-        credentials: "include",
-      });
 
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        setFormError(
-          (body as { message?: string }).message ?? "Invalid email or password"
-        );
-        return;
-      }
-
-      await utils.auth.me.invalidate();
-      const from = searchParams.get("from") ?? "/feed";
-      router.push(from);
-    } catch {
-      setFormError("Something went wrong. Please try again.");
-    } finally {
+    const result = await signInWithEmail(email, password);
+    if (!result.ok) {
+      setFormError(result.message);
       setIsLoading(false);
+      return;
     }
+
+    // A full page load, so every page and the navbar see the new session straight away.
+    window.location.assign(safeRedirect(searchParams.get("from")));
   }
 
   return (
-    <div className="rounded-lg bg-bg-surface border border-border-default p-6 space-y-5">
-      <form onSubmit={handleSubmit} className="space-y-4">
+    <div>
+      <h1 className="font-display text-[2.5rem] font-bold leading-[1.02] tracking-[-0.03em] text-text-primary">
+        Log in
+      </h1>
+      <p className="mt-3 text-base leading-relaxed text-text-secondary">
+        {justRegistered
+          ? "Your account is ready. Log in with the email and password you just chose."
+          : "Pick up your log where you left it."}
+      </p>
+
+      <form onSubmit={handleSubmit} className="mt-8 space-y-4">
         <Input
           label="Email"
           type="email"
@@ -67,32 +58,28 @@ export function LoginForm() {
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          placeholder="••••••••"
           autoComplete="current-password"
           required
         />
 
         {formError && (
-          <p className="text-sm text-error">{formError}</p>
+          <p role="alert" className="text-sm text-error">
+            {formError}
+          </p>
         )}
 
-        <Button
-          type="submit"
-          className="w-full"
-          size="lg"
-          loading={isLoading}
-        >
-          Sign in
+        <Button type="submit" className="w-full" size="lg" loading={isLoading}>
+          Log in
         </Button>
       </form>
 
-      <p className="text-center text-sm text-text-secondary">
-        Don&apos;t have an account?{" "}
+      <p className="mt-8 text-sm text-text-secondary">
+        New here?{" "}
         <Link
           href="/register"
-          className="text-accent-gold hover:text-accent-amber transition-colors"
+          className="font-semibold text-accent-gold underline-offset-4 hover:text-accent-amber hover:underline"
         >
-          Join Groovelog
+          Start your log
         </Link>
       </p>
     </div>
