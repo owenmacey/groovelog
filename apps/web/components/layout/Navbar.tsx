@@ -55,6 +55,7 @@ export function Navbar() {
           </Link>
 
           {/* Desktop nav links */}
+          {user && (
           <nav className="hidden sm:flex items-center gap-1">
             <NavLink href="/feed">
               <Rss className="h-3.5 w-3.5" />
@@ -75,6 +76,7 @@ export function Navbar() {
               </NavLink>
             )}
           </nav>
+          )}
 
           {/* Right side */}
           <div className="flex items-center gap-2">
@@ -99,7 +101,7 @@ export function Navbar() {
                   href="/login"
                   className="hidden sm:inline-flex items-center justify-center h-7 px-3 text-sm rounded-sm font-body select-none transition-colors text-text-secondary hover:text-text-primary hover:bg-bg-elevated"
                 >
-                  Sign in
+                  Log in
                 </Link>
                 <Link
                   href="/register"

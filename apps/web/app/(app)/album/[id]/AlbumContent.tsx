@@ -217,6 +217,15 @@ export function AlbumContent({
                 Log this album
               </Button>
             )}
+            {!me && (
+              <Link
+                href={`/login?from=${encodeURIComponent(`/album/${spotifyId}?log=1`)}`}
+                className="inline-flex items-center h-8 px-3 rounded-sm bg-accent-gold text-text-inverse text-sm font-medium hover:bg-accent-amber transition-colors"
+              >
+                <BookOpen className="h-3.5 w-3.5 mr-1.5" />
+                Log in to log this album
+              </Link>
+            )}
           </div>
         </div>
 

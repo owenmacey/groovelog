@@ -27,10 +27,8 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    // Profiles, entries, albums, tracks and artists are public so shared links work.
     "/feed/:path*",
-    "/album/:path*",
-    "/track/:path*",
-    "/user/:path*",
     "/following",
     "/search",
     "/settings/:path*",
