@@ -5,7 +5,7 @@ import Link from "next/link";
 import { HalfStarRating } from "@/components/rating/HalfStarRating";
 import { UserAvatar } from "@/components/social/UserAvatar";
 import { DayOneBadge } from "@/components/social/DayOneBadge";
-import { cn, formatDurationMs, formatRating } from "@/lib/utils";
+import { cn, formatDay, formatDurationMs, formatRating } from "@/lib/utils";
 import type { Showcase, TryAlbum } from "@/lib/landing";
 
 export type SheetTrack = { id: string; title: string; trackNumber: number; durationMs: number; rating: number | null };
@@ -106,8 +106,7 @@ export function ScoreBlock({ overall, trackAvg, rated, total, showStars = true }
 export function ShowcaseSheet({ entry }: { entry: Showcase }) {
   const tracks: SheetTrack[] = entry.tracks.map((t) => ({ ...t, rating: t.rating }));
   const trackAvg = average(entry.tracks.map((t) => t.rating));
-  const listenedIso = entry.listenedAt ?? entry.publishedAt;
-  const listened = listenedIso ? new Date(listenedIso) : null;
+  const listened = entry.listenedAt ?? entry.publishedAt;
 
   return (
     <div>
@@ -125,7 +124,7 @@ export function ShowcaseSheet({ entry }: { entry: Showcase }) {
           {listened && (
             <>
               {" "}listened{" "}
-              {listened.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+              {formatDay(listened)}
             </>
           )}
         </p>

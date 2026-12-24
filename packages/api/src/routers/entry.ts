@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, ilike, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, lt, sql } from "drizzle-orm";
 import {
   albumEntries,
   albums,
@@ -440,7 +440,20 @@ export const entryRouter = router({
         isLiked = !!liked;
       }
 
-      return { ...entry, likeCount, isLiked };
+      // The whole tracklist, so the page can show what wasn't rated too.
+      const albumTracks = await ctx.db.query.tracks.findMany({
+        where: eq(tracks.albumId, entry.albumId),
+        columns: { id: true, spotifyId: true, title: true, trackNumber: true, discNumber: true, durationMs: true },
+        orderBy: [asc(tracks.discNumber), asc(tracks.trackNumber)],
+      });
+      const ratingByTrack = new Map(entry.trackRatings.map((r) => [r.track.id, r.rating]));
+
+      return {
+        ...entry,
+        tracks: albumTracks.map((t) => ({ ...t, rating: ratingByTrack.get(t.id) ?? null })),
+        likeCount,
+        isLiked,
+      };
     }),
 
   /** Returns a user's published entry for a specific album, or null. */

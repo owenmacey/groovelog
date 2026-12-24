@@ -23,6 +23,19 @@ export function formatCount(count: number): string {
   return count.toString();
 }
 
+/**
+ * "24 Dec 2026". Date-only strings ("2026-12-24", how `listenedAt` is stored) are read as that
+ * calendar day; `new Date()` would read them as UTC midnight, the day before in the Americas.
+ */
+export function formatDay(value: string | Date): string {
+  const dateOnly = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  return new Date(dateOnly ? `${value}T00:00:00` : value).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 export function formatDurationMs(ms: number): string {
   const totalSeconds = Math.floor(ms / 1000);
   const minutes = Math.floor(totalSeconds / 60);

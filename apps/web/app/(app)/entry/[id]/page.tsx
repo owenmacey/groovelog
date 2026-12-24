@@ -20,12 +20,12 @@ export async function generateMetadata({
     columns: { status: true, reviewBody: true },
   });
 
-  if (!entry || entry.status !== "published") return { title: "Review" };
+  if (!entry || entry.status !== "published") return { title: "Entry" };
 
-  const title = `${entry.user.displayName}'s review of ${entry.album.title}`;
+  const title = `${entry.user.displayName}'s ${entry.reviewBody ? "review" : "rating"} of ${entry.album.title}`;
   const description =
     entry.reviewBody?.slice(0, 160) ??
-    `${entry.user.displayName} reviewed ${entry.album.title} by ${entry.album.artist.name} on Groovelog.`;
+    `${entry.user.displayName} rated ${entry.album.title} by ${entry.album.artist.name} on Groovelog.`;
   const url = `${BASE_URL}/entry/${params.id}`;
 
   return {
