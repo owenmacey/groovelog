@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, BookOpen } from "lucide-react";
-import { toast } from "sonner";
 import { PageShell } from "@/components/layout/PageShell";
 import { HalfStarRating } from "@/components/rating/HalfStarRating";
 import { trpc } from "@/lib/trpc";
@@ -41,7 +40,6 @@ function RatingHistogram({
 
 export function TrackContent({ spotifyId }: { spotifyId: string }) {
   const router = useRouter();
-  const utils = trpc.useUtils();
   const { data: me } = trpc.auth.me.useQuery();
 
   function handleBack() {
@@ -63,40 +61,6 @@ export function TrackContent({ spotifyId }: { spotifyId: string }) {
     { enabled: !!me && !!data?.album.spotifyId }
   );
 
-  const rateTrackMutation = trpc.rating.upsert.useMutation({
-    onMutate: ({ rating }) => {
-      const prev = utils.catalog.getTrack.getData({ spotifyId });
-      utils.catalog.getTrack.setData({ spotifyId }, (old) =>
-        old ? { ...old, userRating: rating } : old
-      );
-      return { prev };
-    },
-    onError: (_err, _vars, ctx) => {
-      if (ctx?.prev) utils.catalog.getTrack.setData({ spotifyId }, ctx.prev);
-      toast.error("Failed to save rating");
-    },
-    onSettled: () => {
-      void utils.catalog.getTrack.invalidate({ spotifyId });
-    },
-  });
-
-  const removeRatingMutation = trpc.rating.delete.useMutation({
-    onMutate: () => {
-      const prev = utils.catalog.getTrack.getData({ spotifyId });
-      utils.catalog.getTrack.setData({ spotifyId }, (old) =>
-        old ? { ...old, userRating: null } : old
-      );
-      return { prev };
-    },
-    onError: (_err, _vars, ctx) => {
-      if (ctx?.prev) utils.catalog.getTrack.setData({ spotifyId }, ctx.prev);
-      toast.error("Failed to remove rating");
-    },
-    onSettled: () => {
-      void utils.catalog.getTrack.invalidate({ spotifyId });
-    },
-  });
-
   if (isLoading) {
     return (
       <PageShell>
@@ -115,9 +79,11 @@ export function TrackContent({ spotifyId }: { spotifyId: string }) {
     );
   }
 
-  const { track, album, artist, avgRating, ratingCount, userRating, distribution } = data;
+  const { track, album, artist, avgRating, ratingCount, distribution } = data;
   const year = album.releaseDate?.slice(0, 4) ?? null;
-  const albumEntry = albumEntryQuery.data ?? null;
+  const inLog = albumEntryQuery.data ?? null;
+  const logRating = inLog?.trackRatings.find((r) => r.track.id === track.id)?.rating ?? null;
+  const logHref = `/album/${album.spotifyId}?log=1`;
 
   return (
     <PageShell>
@@ -186,54 +152,31 @@ export function TrackContent({ spotifyId }: { spotifyId: string }) {
               </div>
             </div>
 
-            {/* Your rating */}
-            <div className="space-y-1.5">
-              <p className="text-xs uppercase tracking-widest text-text-tertiary font-mono">
-                Your rating
-              </p>
-              <div className="flex items-center gap-3">
-                <HalfStarRating
-                  value={userRating ?? null}
-                  size="lg"
-                  showLabel
-                  onChange={(raw) => {
-                    if (!me) {
-                      toast.error("Sign in to rate");
-                      return;
-                    }
-                    rateTrackMutation.mutate({
-                      targetType: "track",
-                      targetId: track.id,
-                      rating: raw,
-                    });
-                  }}
-                />
-                {userRating != null && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      removeRatingMutation.mutate({
-                        targetType: "track",
-                        targetId: track.id,
-                      })
-                    }
-                    disabled={removeRatingMutation.isPending}
-                    className="text-xs text-text-tertiary hover:text-error transition-colors"
-                  >
-                    Remove
-                  </button>
+            {/* Songs are rated as part of logging their album. */}
+            {inLog ? (
+              <div className="space-y-1.5">
+                <p className="text-xs uppercase tracking-widest text-text-tertiary font-mono">
+                  Your rating
+                </p>
+                {logRating !== null ? (
+                  <HalfStarRating value={logRating} readOnly size="lg" showLabel />
+                ) : (
+                  <p className="text-sm text-text-secondary">You haven’t rated this one.</p>
                 )}
+                <Link
+                  href={`/entry/${inLog.id}`}
+                  className="flex w-fit items-center gap-1.5 text-sm text-accent-gold hover:text-accent-amber transition-colors"
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  See your entry for {album.title}
+                </Link>
               </div>
-            </div>
-
-            {/* Album entry note */}
-            {albumEntry && (
+            ) : (
               <Link
-                href={`/entry/${albumEntry.id}`}
-                className="inline-flex items-center gap-1.5 text-xs text-accent-gold hover:text-accent-amber transition-colors"
+                href={me ? logHref : `/login?from=${encodeURIComponent(logHref)}`}
+                className="inline-flex items-center justify-center h-9 px-4 text-sm font-medium rounded-sm bg-accent-gold text-text-inverse hover:bg-accent-amber transition-colors"
               >
-                <BookOpen className="h-3.5 w-3.5" />
-                You logged {album.title} — view your entry
+                {me ? "Rate this on the album" : "Log in to rate this on the album"}
               </Link>
             )}
 
@@ -256,7 +199,7 @@ export function TrackContent({ spotifyId }: { spotifyId: string }) {
                   <RatingHistogram distribution={distribution} />
                 </div>
               ) : (
-                <p className="text-sm text-text-tertiary">No ratings yet. Be the first!</p>
+                <p className="text-sm text-text-tertiary">No one has rated this yet.</p>
               )}
             </div>
           </div>

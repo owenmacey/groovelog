@@ -37,6 +37,7 @@ pnpm 9 monorepo with Turborepo. Node 20+.
 - **Ratings** (`ratings`) have `targetType` track|album and an optional `albumEntryId`.
 - **Ratings are stored as integers 1–10 and shown as 0.5–5 stars** (value / 2). `HalfStarRating` in `components/rating` handles display and input.
 - **The overall album rating is its own number, never just the average of the track ratings.** UI may show the track average beside it, labelled as such. The owner confirmed this.
+- **Albums are what people rate; songs are rated only as part of logging their album** (owner's decision, Dec 2026). There is no way to rate a song on its own, and publishing needs an overall album rating (track ratings stay optional). A few old loose track ratings (`albumEntryId` null) remain in production: they don't count on profiles, and `getOrCreateDraft` folds them in when that album is logged.
 - Catalog rows (albums, tracks, artists) are cached copies of Spotify data, keyed by `spotifyId`.
 
 ### API (`packages/api/src/routers`)
@@ -147,6 +148,7 @@ Restyle settings and drafts. Make the redesign fonts global and remove the old o
 - The share card and invite flow haven't been checked on the live site yet.
 - Vercel build logs warn that `BLOB_STORE_ID`, `BLOB_WEBHOOK_PUBLIC_KEY`, `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` aren't in `turbo.json` `globalEnv`. Harmless at runtime; add them to silence it.
 - There is no in-app "Delete my account" yet (offered to the owner, not decided; Phase 5 settings is the natural place).
+- **Album pages' community rating is always empty for new ratings:** it reads `ratings` rows with `targetType` album, but logging an album stores its rating in `album_entries.overallRating`. Fix in Phase 4 (album, artist and search averages in `catalog.ts`).
 - **Logged-in visitors on `/` still see "Start your log" and "Log in".** The page is statically regenerated (`revalidate = 600`), so the fix is a small client component that reads `trpc.auth.me` and swaps in something like "Go to your feed". The owner was offered this but hasn't decided.
 - The empty-star colour in `HalfStarRating` has low contrast against the dark background.
 - Logged-out visitors opening the mobile menu still see Feed and People links (which go to login).

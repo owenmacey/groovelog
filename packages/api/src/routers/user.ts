@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { eq, and, desc, lt, sql, inArray, ilike, isNull, or, ne } from "drizzle-orm";
+import { eq, and, desc, lt, sql, inArray, ilike, or, ne } from "drizzle-orm";
 import { users, follows, ratings, feedEvents, albumEntries } from "@groovelog/db";
 import {
   getUserProfileSchema,
@@ -46,13 +46,13 @@ export const userRouter = router({
         ctx.db
           .select({ count: sql<number>`COUNT(*)::int` })
           .from(ratings)
-          .leftJoin(albumEntries, eq(albumEntries.id, ratings.albumEntryId))
+          .innerJoin(albumEntries, eq(albumEntries.id, ratings.albumEntryId))
           .where(
             and(
               eq(ratings.userId, user.id),
               eq(ratings.targetType, "track"),
-              // Ratings inside an unpublished draft aren't public yet.
-              or(isNull(ratings.albumEntryId), eq(albumEntries.status, "published"))
+              // Only what's in their log: not drafts, nor old ratings given to a song on its own.
+              eq(albumEntries.status, "published")
             )
           ),
 

@@ -4,6 +4,7 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { Music, Calendar, ChevronDown, ChevronUp } from "lucide-react";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@groovelog/api";
+import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { HalfStarRating } from "@/components/rating/HalfStarRating";
 import { Button } from "@/components/ui/Button";
@@ -102,6 +103,7 @@ export function EntryEditor({
       setShowPreview(false);
       onPublishSuccess?.(data);
     },
+    onError: (err) => toast.error(err.message),
   });
 
   const unpublish = trpc.entry.unpublish.useMutation({
@@ -176,6 +178,25 @@ export function EntryEditor({
     rateTrack.mutate({ entryId: entry.id, trackSpotifyId, rating });
   };
 
+  const handlePublish = async () => {
+    // Auto-save waits a second after the last change, so save first: otherwise a rating given
+    // just before publishing wouldn't have reached the server yet.
+    if (pendingSaveRef.current) clearTimeout(pendingSaveRef.current);
+    const v = pendingValuesRef.current;
+    try {
+      await updateDraft.mutateAsync({
+        entryId: entry.id,
+        overallRating: v.overallRating,
+        reviewBody: v.reviewBody || null,
+        listenedAt: v.listenedAt || null,
+      });
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : "That didn’t save. Try again in a minute.");
+      return;
+    }
+    publish.mutate({ entryId: entry.id });
+  };
+
   const handleUnpublish = () => {
     setIsUnpublishing(true);
     unpublish.mutate({ entryId: entry.id });
@@ -244,13 +265,16 @@ export function EntryEditor({
                 <span className="font-mono text-lg text-accent-gold tabular-nums">
                   {formatRating(localRating)}
                 </span>
-                <button
-                  type="button"
-                  onClick={handleClearRating}
-                  className="text-xs text-text-tertiary hover:text-text-secondary transition-colors"
-                >
-                  Clear
-                </button>
+                {/* A published entry always has an album rating; it can be changed but not cleared. */}
+                {!isPublished && (
+                  <button
+                    type="button"
+                    onClick={handleClearRating}
+                    className="text-xs text-text-tertiary hover:text-text-secondary transition-colors"
+                  >
+                    Clear
+                  </button>
+                )}
               </>
             ) : (
               <span className="text-sm text-text-tertiary">Not rated</span>
@@ -345,7 +369,7 @@ export function EntryEditor({
 
         {/* ── Footer ─────────────────────────────────────────────────────── */}
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {isPublished ? (
               <Button
                 variant="secondary"
@@ -356,13 +380,19 @@ export function EntryEditor({
                 Unpublish
               </Button>
             ) : (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => setShowPreview(true)}
-              >
-                Publish
-              </Button>
+              <>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={localRating === null}
+                  onClick={() => setShowPreview(true)}
+                >
+                  Publish
+                </Button>
+                {localRating === null && (
+                  <span className="text-sm text-text-secondary">Give the album an overall rating to publish it.</span>
+                )}
+              </>
             )}
           </div>
 
@@ -405,7 +435,7 @@ export function EntryEditor({
       {/* ── Publish preview modal ──────────────────────────────────────────── */}
       <EntryPreviewModal
         isOpen={showPreview}
-        isPublishing={publish.isPending}
+        isPublishing={publish.isPending || (showPreview && updateDraft.isPending)}
         data={{
           albumTitle: entry.album.title,
           artistName: entry.album.artist.name,
@@ -416,7 +446,7 @@ export function EntryEditor({
           ratedTrackCount,
           totalTrackCount: albumTracks.length,
         }}
-        onConfirm={() => publish.mutate({ entryId: entry.id })}
+        onConfirm={() => void handlePublish()}
         onClose={() => setShowPreview(false)}
       />
     </>

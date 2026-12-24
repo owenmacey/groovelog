@@ -10,17 +10,6 @@ export const ratingValueSchema = z
   .min(1)
   .max(10);
 
-export const upsertRatingSchema = z.object({
-  targetType: targetTypeSchema,
-  targetId: z.string().min(1),
-  rating: ratingValueSchema,
-});
-
-export const deleteRatingSchema = z.object({
-  targetType: targetTypeSchema,
-  targetId: z.string().min(1),
-});
-
 export const getUserRatingSchema = z.object({
   targetType: targetTypeSchema,
   targetId: z.string().min(1),

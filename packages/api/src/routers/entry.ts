@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import {
   albumEntries,
   albums,
@@ -180,10 +180,32 @@ export const entryRouter = router({
         const [created] = await ctx.db
           .insert(albumEntries)
           .values({ userId: ctx.user.id, albumId, status: "draft" })
+          // Two requests at once (a double click) can both get here; the second uses the first's entry.
+          .onConflictDoNothing({ target: [albumEntries.userId, albumEntries.albumId] })
           .returning({ id: albumEntries.id });
-        if (!created) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-        entryId = created.id;
+        const draft =
+          created ??
+          (await ctx.db.query.albumEntries.findFirst({
+            where: and(eq(albumEntries.userId, ctx.user.id), eq(albumEntries.albumId, albumId)),
+            columns: { id: true },
+          }));
+        if (!draft) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+        entryId = draft.id;
       }
+
+      // Songs used to be ratable without logging their album. Fold any such ratings into this
+      // entry, so they show up here already filled in.
+      await ctx.db
+        .update(ratings)
+        .set({ albumEntryId: entryId })
+        .where(
+          and(
+            eq(ratings.userId, ctx.user.id),
+            eq(ratings.targetType, "track"),
+            isNull(ratings.albumEntryId),
+            inArray(ratings.targetId, ctx.db.select({ id: tracks.id }).from(tracks).where(eq(tracks.albumId, albumId)))
+          )
+        );
 
       const full = await getFullEntry(ctx.db, entryId);
       if (!full) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
@@ -194,7 +216,15 @@ export const entryRouter = router({
   updateDraft: protectedProcedure
     .input(updateDraftSchema)
     .mutation(async ({ input, ctx }) => {
-      await assertOwner(ctx.db, input.entryId, ctx.user.id);
+      const entry = await assertOwner(ctx.db, input.entryId, ctx.user.id);
+
+      // Published entries always keep an album rating. (A few old ones never had one; those can still be edited.)
+      if (entry.status === "published" && entry.overallRating !== null && input.overallRating === null) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "A published entry needs an album rating",
+        });
+      }
 
       if (input.reviewBody != null && !checkContent(input.reviewBody)) {
         throw new TRPCError({
@@ -297,10 +327,10 @@ export const entryRouter = router({
         );
       const trackRatingCount = trackCountRow?.count ?? 0;
 
-      if (!entry.overallRating && !entry.reviewBody && trackRatingCount === 0) {
+      if (!entry.overallRating) {
         throw new TRPCError({
           code: "BAD_REQUEST",
-          message: "Add a rating, review, or track ratings before publishing",
+          message: "Give the album a rating before publishing",
         });
       }
 

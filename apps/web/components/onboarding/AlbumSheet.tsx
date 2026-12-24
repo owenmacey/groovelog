@@ -77,7 +77,7 @@ export function AlbumSheet({
     rating: trackRatings[track.spotifyId] ?? null,
   }));
   const rated = Object.values(trackRatings);
-  const canSave = overall !== null || rated.length > 0;
+  const canSave = overall !== null;
   const year = album.year ?? details.data?.album.releaseDate?.slice(0, 4) ?? null;
 
   async function save() {
@@ -204,7 +204,7 @@ export function AlbumSheet({
               )}
               <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
                 <p className="text-sm text-text-secondary">
-                  {canSave ? "It goes on your profile when you save." : "Rate the album or a track to save it."}
+                  {canSave ? "It goes on your profile when you save." : "Give the album an overall rating to save it."}
                 </p>
                 <Button size="lg" className="rounded-sm" onClick={save} disabled={!canSave} loading={saving}>
                   Save to my log
