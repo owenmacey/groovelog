@@ -49,8 +49,8 @@ export function CoverWall({
 
 /** Enough rows to cover a phone-height hero at 4 columns; wider screens clip the extras. */
 const ROWS = 9;
-/** Covers per row: one screen's worth at 8 columns, so each row loops once per pass. */
-const PER_ROW = 8;
+/** Covers per row: more than the widest screen shows (8), so a row never shows its own repeat. */
+const PER_ROW = 12;
 
 /**
  * The hero wall in motion: each row is its covers twice over, sliding by half its

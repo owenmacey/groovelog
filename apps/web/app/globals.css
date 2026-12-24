@@ -264,41 +264,47 @@ img {
   }
 }
 
-/* Landing hero: rows of covers drift very slowly, alternating direction.
+/* Landing hero: rows of covers drift slowly, alternating direction.
    Each track holds its row twice and moves by half its width, so it loops
-   without a seam. Tiles carry their 1px gap as a margin to keep halves exact. */
+   without a seam. Tiles carry their gap as a margin to keep halves exact.
+   Rows are spaced apart so opposite-moving rows read as separate shelves,
+   and the duration scales with the row's width so the speed stays about
+   9px a second on every screen (much slower looks steppy, not smooth). */
 .wall-moving {
   container-type: inline-size;
   --wall-cols: 4;
+  --wall-gap: 4px;
+  --wall-lap: 135s;
 }
 @media (min-width: 640px) {
-  .wall-moving { --wall-cols: 6; }
+  .wall-moving { --wall-cols: 6; --wall-gap: 6px; --wall-lap: 180s; }
 }
 @media (min-width: 1024px) {
-  .wall-moving { --wall-cols: 8; }
+  .wall-moving { --wall-cols: 8; --wall-gap: 8px; --wall-lap: 240s; }
 }
 .wall-row {
-  margin-bottom: 1px;
+  margin-bottom: var(--wall-gap);
 }
 .wall-track {
   display: flex;
   width: max-content;
-  animation: wallDrift 240s linear infinite;
+  animation: wallDrift var(--wall-lap) linear infinite;
   will-change: transform;
+  backface-visibility: hidden;
 }
 .wall-track-reverse {
   animation-direction: reverse;
 }
 .wall-tile {
-  width: calc(100cqw / var(--wall-cols) - 1px);
-  margin-right: 1px;
+  width: calc(100cqw / var(--wall-cols) - var(--wall-gap));
+  margin-right: var(--wall-gap);
 }
 .wall-moving:hover .wall-track {
   animation-play-state: paused;
 }
 @keyframes wallDrift {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
 }
 @media (prefers-reduced-motion: reduce) {
   .wall-track {

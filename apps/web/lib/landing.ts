@@ -70,47 +70,72 @@ export type LandingData = {
 const CURATED_COVERS: WallCover[] = [
   { key: "sp-3mH6qwIy9crq0I9YQbOuDf", title: "Blonde", artist: "Frank Ocean", coverUrl: "https://i.scdn.co/image/ab67616d00001e02c5649add07ed3720be9d5526" },
   { key: "sp-5vkqYmiPBYLaalcmjujWxK", title: "In Rainbows", artist: "Radiohead", coverUrl: "https://i.scdn.co/image/ab67616d00001e02de3c04b5fc750b68899b20a9" },
+  { key: "sp-4xwx0x7k6c5VuThz5qVqmV", title: "The Velvet Underground & Nico", artist: "The Velvet Underground", coverUrl: "https://i.scdn.co/image/ab67616d00001e0298260c528e6eec9dd431c1d7" },
   { key: "sp-6GjwtEZcfenmOf6l18N7T7", title: "Kid A", artist: "Radiohead", coverUrl: "https://i.scdn.co/image/ab67616d00001e026c7112082b63beefffe40151" },
   { key: "sp-7ycBtnsMtyVbbwTfJwRjSP", title: "To Pimp A Butterfly", artist: "Kendrick Lamar", coverUrl: "https://i.scdn.co/image/ab67616d00001e02cdb645498cd3d8a2db4d05e1" },
+  { key: "sp-0ETFjACtuP2ADo6LFhL6HN", title: "Abbey Road", artist: "The Beatles", coverUrl: "https://i.scdn.co/image/ab67616d00001e02dc30583ba717007b00cceb25" },
   { key: "sp-6Pp6qGEywDdofgFC1oFbSH", title: "Punisher", artist: "Phoebe Bridgers", coverUrl: "https://i.scdn.co/image/ab67616d00001e02a91b75c9ef65ed8d760ff600" },
+  { key: "sp-2umoqwMrmjBBPeaqgYu6J9", title: "Purple Rain", artist: "Prince", coverUrl: "https://i.scdn.co/image/ab67616d00001e028a2ce3f148f57584269c3782" },
   { key: "sp-64xtjfsPHNHch0CZ7fPTjS", title: "Carrie & Lowell", artist: "Sufjan Stevens", coverUrl: "https://i.scdn.co/image/ab67616d00001e02820e2ac14772ae3162c6d479" },
   { key: "sp-07w0rG5TETcyihsEIZR3qG", title: "SOS", artist: "SZA", coverUrl: "https://i.scdn.co/image/ab67616d00001e02bc18bdade69ec5ef0bb25b17" },
+  { key: "sp-2ANVost0y2y52ema1E9xAZ", title: "Thriller", artist: "Michael Jackson", coverUrl: "https://i.scdn.co/image/ab67616d00001e0232a7d87248d1b75463483df5" },
   { key: "sp-0Cuqhgy8vm96JEkBY3polk", title: "Titanic Rising", artist: "Weyes Blood", coverUrl: "https://i.scdn.co/image/ab67616d00001e020c64e752dec4c08362cc4a88" },
+  { key: "sp-2v6ANhWhZBUKkg6pJJBs3B", title: "What's Going On", artist: "Marvin Gaye", coverUrl: "https://i.scdn.co/image/ab67616d00001e02b36949bee43217351961ffbc" },
   { key: "sp-19bQiwEKhXUBJWY6oV3KZk", title: "Madvillainy", artist: "Madvillain", coverUrl: "https://i.scdn.co/image/ab67616d00001e023e3bb917af94bd82074c5d47" },
   { key: "sp-3GH4IiI6jQAIvnHVdb5FB6", title: "Loveless", artist: "my bloody valentine", coverUrl: "https://i.scdn.co/image/ab67616d00001e0245d60424109af911a1a2b1ef" },
+  { key: "sp-2guirTSEqLizK7j9i1MTTZ", title: "Nevermind", artist: "Nirvana", coverUrl: "https://i.scdn.co/image/ab67616d00001e02e175a19e530c898d167d39bf" },
   { key: "sp-5zi7WsKlIiUXv09tbGLKsE", title: "IGOR", artist: "Tyler, The Creator", coverUrl: "https://i.scdn.co/image/ab67616d00001e0230a635de2bb0caa4e26f6abb" },
   { key: "sp-0fO1KemWL2uCCQmM22iKlj", title: "Fetch The Bolt Cutters", artist: "Fiona Apple", coverUrl: "https://i.scdn.co/image/ab67616d00001e0258e51e35730fcfd6e4aeef51" },
+  { key: "sp-7dK54iZuOxXFarGhXwEXfF", title: "Lemonade", artist: "Beyoncé", coverUrl: "https://i.scdn.co/image/ab67616d00001e028db37bc9a58543471bee78c5" },
   { key: "sp-392p3shh2jkxUxY2VHvlH8", title: "channel ORANGE", artist: "Frank Ocean", coverUrl: "https://i.scdn.co/image/ab67616d00001e027aede4855f6d0d738012e2e5" },
+  { key: "sp-0YtYaaO0aipyeQl0xhAWTO", title: "Since I Left You", artist: "The Avalanches", coverUrl: "https://i.scdn.co/image/ab67616d00001e024cc65c5ce55234c548a79d9d" },
   { key: "sp-79dL7FLiJFOO0EoehUHQBv", title: "Currents", artist: "Tame Impala", coverUrl: "https://i.scdn.co/image/ab67616d00001e029e1cfc756886ac782e363d79" },
   { key: "sp-1BZoqf8Zje5nGdwZhOjAtD", title: "The Miseducation of Lauryn Hill", artist: "Ms. Lauryn Hill", coverUrl: "https://i.scdn.co/image/ab67616d00001e02e08b1250db5f75643f1508c9" },
+  { key: "sp-7aNclGRxTysfh6z0d8671k", title: "Selected Ambient Works 85-92", artist: "Aphex Twin", coverUrl: "https://i.scdn.co/image/ab67616d00001e0238906032688bb13b135ce19a" },
   { key: "sp-5vBpIxm8ws6pWyVmTWiGE1", title: "Vespertine", artist: "Björk", coverUrl: "https://i.scdn.co/image/ab67616d00001e020f11c9a8ad1171690a975a26" },
+  { key: "sp-1iRPiEYHIX2zpF8lkW54SK", title: "Untrue", artist: "Burial", coverUrl: "https://i.scdn.co/image/ab67616d00001e02cfa8bfee26d2e93b534353ee" },
   { key: "sp-4sW8Eql2e2kdRP1A1R1clG", title: "Turn On The Bright Lights", artist: "Interpol", coverUrl: "https://i.scdn.co/image/ab67616d00001e0214f8df9fb9c2d3056a994390" },
   { key: "sp-2yNaksHgeMQM9Quse463b5", title: "Is This It", artist: "The Strokes", coverUrl: "https://i.scdn.co/image/ab67616d00001e02a388a3f20d1bf2123249cc79" },
+  { key: "sp-4tUVkNYSFrrEqqrxBQW9PN", title: "Endtroducing.....", artist: "DJ Shadow", coverUrl: "https://i.scdn.co/image/ab67616d00001e02c02294cf9b5ec88cd939a8a6" },
   { key: "sp-6ZB8qaR9JNuS0Q0bG1nbcH", title: "Funeral", artist: "Arcade Fire", coverUrl: "https://i.scdn.co/image/ab67616d00001e027870762a58313ad6f981d664" },
   { key: "sp-76290XdXVF9rPzGdNRWdCh", title: "Ctrl", artist: "SZA", coverUrl: "https://i.scdn.co/image/ab67616d00001e0206d56b057cce5797538a16d5" },
+  { key: "sp-5fMlysqhFE0itGn4KezMBW", title: "Donuts", artist: "J Dilla", coverUrl: "https://i.scdn.co/image/ab67616d00001e0283bb78285449998bb974da45" },
   { key: "sp-21xp7NdU1ajmO1CX0w2Egd", title: "Ants From Up There", artist: "Black Country, New Road", coverUrl: "https://i.scdn.co/image/ab67616d00001e020f4b994c518581bf62157c38" },
+  { key: "sp-5ceB3rxgXqIRpsOvVzTG28", title: "Aquemini", artist: "Outkast", coverUrl: "https://i.scdn.co/image/ab67616d00001e02e2352cc20602d45e9a0e7617" },
   { key: "sp-2B87zXm9bOWvAJdkJBTpzF", title: "Melodrama", artist: "Lorde", coverUrl: "https://i.scdn.co/image/ab67616d00001e02f8553e18a11209d4becd0336" },
   { key: "sp-2lIZef4lzdvZkiiCzvPKj7", title: "BRAT", artist: "Charli xcx", coverUrl: "https://i.scdn.co/image/ab67616d00001e02f88b43d15fd14e9525338b59" },
+  { key: "sp-097eYvf9NKjFnv4xA9s2oV", title: "Back To Black", artist: "Amy Winehouse", coverUrl: "https://i.scdn.co/image/ab67616d00001e02dc65d5638a3de4a0bdf3c05f" },
   { key: "sp-5G5UwqPsxDKpxJLX4xsyuh", title: "Hounds Of Love", artist: "Kate Bush", coverUrl: "https://i.scdn.co/image/ab67616d00001e02ad08f4b38efbff0c0da0f252" },
+  { key: "sp-6vQB3ZBxnQPP3jQcGV2qzg", title: "Disintegration", artist: "The Cure", coverUrl: "https://i.scdn.co/image/ab67616d00001e025eaaa770d39591fd91b2b03b" },
   { key: "sp-49MNmJhZQewjt06rpwp6QR", title: "Mezzanine", artist: "Massive Attack", coverUrl: "https://i.scdn.co/image/ab67616d00001e022fcb0a3c7a66e516b11cd26e" },
   { key: "sp-3kEtdS2pH6hKcMU9Wioob1", title: "Illmatic", artist: "Nas", coverUrl: "https://i.scdn.co/image/ab67616d00001e0271d840defb002ed3b180f7cd" },
+  { key: "sp-5Dgqy4bBg09Rdw7CQM545s", title: "Unknown Pleasures", artist: "Joy Division", coverUrl: "https://i.scdn.co/image/ab67616d00001e0227cc8b0ed297111f53009772" },
   { key: "sp-1vz94WpXDVYIEGja8cjFNa", title: "Blue", artist: "Joni Mitchell", coverUrl: "https://i.scdn.co/image/ab67616d00001e02e79dc1438d650f426b5e99a7" },
   { key: "sp-2CNEkSE8TADXRT2AzcEt1b", title: "Pet Sounds", artist: "The Beach Boys", coverUrl: "https://i.scdn.co/image/ab67616d00001e0250eb0c521d2d3b2f599bff04" },
+  { key: "sp-5Y0p2XCgRRIjna91aQE8q7", title: "The Queen Is Dead", artist: "The Smiths", coverUrl: "https://i.scdn.co/image/ab67616d00001e026236778a208a15eb71079601" },
   { key: "sp-1p12OAWwudgMqfMzjMvl2a", title: "The Low End Theory", artist: "A Tribe Called Quest", coverUrl: "https://i.scdn.co/image/ab67616d00001e02f38c6b37a21334e22005b1f7" },
+  { key: "sp-2HTbQ0RHwukKVXAlTmCZP2", title: "Ready to Die", artist: "The Notorious B.I.G.", coverUrl: "https://i.scdn.co/image/ab67616d00001e020f51e29700232d57fe8a0830" },
   { key: "sp-53eHm1f3sFiSzWMaKOl98Z", title: "Souvlaki", artist: "Slowdive", coverUrl: "https://i.scdn.co/image/ab67616d00001e02f6e31941d10e4819d290af41" },
   { key: "sp-3Q0zkOZEOC855ErOOJ1AdO", title: "Bitches Brew", artist: "Miles Davis", coverUrl: "https://i.scdn.co/image/ab67616d00001e023f29c5269be5a4e9c4611d7a" },
+  { key: "sp-2lO9yuuIDgBpSJzxTh3ai8", title: "Voodoo", artist: "D'Angelo", coverUrl: "https://i.scdn.co/image/ab67616d00001e022b3dc336a7a69293c25d9ade" },
   { key: "sp-4m2880jivSbbyEGAKfITCa", title: "Random Access Memories", artist: "Daft Punk", coverUrl: "https://i.scdn.co/image/ab67616d00001e029b9b36b0e22870b9f542d937" },
+  { key: "sp-3539EbNgIdEDGBKkUf4wno", title: "Dummy", artist: "Portishead", coverUrl: "https://i.scdn.co/image/ab67616d00001e02dc20397b139223620af148f6" },
   { key: "sp-0qWcLfCZ8wtcoOdX14oGNI", title: "Stranger in the Alps", artist: "Phoebe Bridgers", coverUrl: "https://i.scdn.co/image/ab67616d00001e026c26e4a2e4df94a55591c48f" },
   { key: "sp-79ONNoS4M9tfIA1mYLBYVX", title: "Mr. Morale & The Big Steppers", artist: "Kendrick Lamar", coverUrl: "https://i.scdn.co/image/ab67616d00001e022e02117d76426a08ac7c174f" },
+  { key: "sp-17q5eeNk3HAjX1gzQnkTX7", title: "In the Aeroplane Over the Sea", artist: "Neutral Milk Hotel", coverUrl: "https://i.scdn.co/image/ab67616d00001e02bc1e41eed3ddbdfff6f2d74b" },
   { key: "sp-5XpEKORZ4y6OrCZSKsi46A", title: "Norman Fucking Rockwell!", artist: "Lana Del Rey", coverUrl: "https://i.scdn.co/image/ab67616d00001e02879e9318cb9f4e05ee552ac9" },
   { key: "sp-7yQtjAjhtNi76KRu05XWFS", title: "Grace", artist: "Jeff Buckley", coverUrl: "https://i.scdn.co/image/ab67616d00001e02afc2d1d2c8703a10aeded0af" },
+  { key: "sp-1R8kkopLT4IAxzMMkjic6X", title: "Sound of Silver", artist: "LCD Soundsystem", coverUrl: "https://i.scdn.co/image/ab67616d00001e02e6272ad26e7a55bc342a6dd0" },
   { key: "sp-5lEphbceIgaK1XxWeSrC9E", title: "Heaven or Las Vegas", artist: "Cocteau Twins", coverUrl: "https://i.scdn.co/image/ab67616d00001e02fe6211303e796f3d5b7a0e02" },
+  { key: "sp-0rPtXOMN42nsLDiShvGamv", title: "Yankee Hotel Foxtrot", artist: "Wilco", coverUrl: "https://i.scdn.co/image/ab67616d00001e0227f0b3e25bfd979d8ae1d54b" },
   { key: "sp-20r762YmB5HeofjMCiPMLv", title: "My Beautiful Dark Twisted Fantasy", artist: "Kanye West", coverUrl: "https://i.scdn.co/image/ab67616d00001e02d9194aa18fa4c9362b47464f" },
   { key: "sp-0BwWUstDMUbgq2NYONRqlu", title: "Rumours", artist: "Fleetwood Mac", coverUrl: "https://i.scdn.co/image/ab67616d00001e02e52a59a28efa4773dd2bfe1b" },
+  { key: "sp-0vxg8oJKDu3i0bXQu7vEpi", title: "Blackstar", artist: "David Bowie", coverUrl: "https://i.scdn.co/image/ab67616d00001e02edaa573d262bc9eddca6519b" },
   { key: "sp-3AQgdwMNCiN7awXch5fAaG", title: "Remain in Light", artist: "Talking Heads", coverUrl: "https://i.scdn.co/image/ab67616d00001e02e56fa8c916dc6ce419dcf557" },
+  { key: "sp-3cADvHRdKniF9ELCn1zbGH", title: "Mama's Gun", artist: "Erykah Badu", coverUrl: "https://i.scdn.co/image/ab67616d00001e020d934cb462fae5a26f829efb" },
 ];
 
-const WALL_SIZE = 48;
+const WALL_SIZE = 72;
 
 function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
   return Promise.race([
@@ -356,7 +381,7 @@ export async function getLandingData(): Promise<LandingData> {
     if (wall.length === WALL_SIZE) break;
   }
   // Duplicates between logged and curated can leave it a few short; repeat covers so the
-  // last row is never ragged (48 fills whole rows at 4, 6 and 8 columns).
+  // last row is never ragged (72 fills whole rows at 4, 6 and 8 columns, and the first 6 moving rows of 12).
   const distinct = wall.length;
   for (let i = 0; distinct > 0 && wall.length < WALL_SIZE; i++) {
     const c = wall[i % distinct]!;
