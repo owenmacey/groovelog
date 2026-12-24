@@ -86,9 +86,10 @@ export function HalfStarRating({
     [readOnly, onChange, value]
   );
 
+  // Spans, not divs, so the stars can sit inside a paragraph.
   return (
-    <div className={cn("inline-flex items-center gap-1", className)}>
-      <div
+    <span className={cn("inline-flex items-center gap-1", className)}>
+      <span
         role={readOnly ? undefined : "slider"}
         aria-valuemin={readOnly ? undefined : 1}
         aria-valuemax={readOnly ? undefined : 10}
@@ -108,25 +109,25 @@ export function HalfStarRating({
         {POSITIONS.map((pos) => {
           const fill = getFill(pos, displayRaw);
           return (
-            <div
+            <span
               key={pos}
-              className={cn("relative flex-shrink-0", starSizes[size])}
+              className={cn("relative block flex-shrink-0", starSizes[size])}
             >
               {/* Dim empty star underneath */}
-              <div className="text-text-tertiary">
+              <span className="block text-text-tertiary">
                 <StarSVG filled={false} />
-              </div>
+              </span>
 
               {/* Gold filled star — clip-path controls how much is visible */}
-              <div
-                className="absolute inset-0 text-accent-gold"
+              <span
+                className="absolute inset-0 block text-accent-gold"
                 style={{
                   clipPath: toClipPath(fill),
                   transition: "clip-path 120ms ease-out",
                 }}
               >
                 <StarSVG filled />
-              </div>
+              </span>
 
               {/* Hit areas split into left (half) and right (full) halves */}
               {!readOnly && (
@@ -149,16 +150,16 @@ export function HalfStarRating({
                   />
                 </>
               )}
-            </div>
+            </span>
           );
         })}
-      </div>
+      </span>
 
       {showLabel && value !== null && (
         <span className="font-mono text-sm text-accent-gold tabular-nums">
           {formatRating(value)}
         </span>
       )}
-    </div>
+    </span>
   );
 }

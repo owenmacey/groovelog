@@ -50,6 +50,8 @@ export function FollowButton({
       void utils.user.getFollowers.invalidate();
       void utils.user.getFollowing.invalidate();
       void utils.user.search.invalidate();
+      void utils.user.listActive.invalidate();
+      void utils.feed.list.invalidate({ scope: "following" });
     },
   });
 

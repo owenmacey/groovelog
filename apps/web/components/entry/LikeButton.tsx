@@ -40,6 +40,22 @@ export function LikeButton({
       utils.entry.getEntry.setData({ entryId }, (old) =>
         old && { ...old, isLiked: result.liked, likeCount: old.likeCount + Number(result.liked) - Number(old.isLiked) }
       );
+      // So it's still right when someone comes back to the feed.
+      for (const scope of ["following", "everyone"] as const) {
+        utils.feed.list.setInfiniteData({ scope }, (old) =>
+          old && {
+            ...old,
+            pages: old.pages.map((page) => ({
+              ...page,
+              items: page.items.map((post) => {
+                if (post.kind !== "entry" || post.id !== entryId) return post;
+                const { isLiked: was, likeCount: before } = post.entry;
+                return { ...post, entry: { ...post.entry, isLiked: result.liked, likeCount: before + Number(result.liked) - Number(was) } };
+              }),
+            })),
+          }
+        );
+      }
       // Fetch again on the next visit, not now: the list is sorted by likes and would jump.
       void utils.entry.listAlbumEntries.invalidate(undefined, { refetchType: "none" });
     },

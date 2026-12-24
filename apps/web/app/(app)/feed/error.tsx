@@ -1,27 +1,17 @@
 "use client";
 
 import { PageShell } from "@/components/layout/PageShell";
+import { Button } from "@/components/ui/Button";
 
-export default function FeedError({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
+export default function FeedError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
-    <PageShell>
-      <div className="py-16 text-center space-y-4">
-        <p className="text-text-secondary text-sm">
-          {error.message || "Something went wrong loading the feed."}
-        </p>
-        <button
-          type="button"
-          onClick={reset}
-          className="text-sm font-medium text-accent-gold hover:underline"
-        >
+    <PageShell maxWidth="md">
+      <div className="py-20">
+        <h1 className="font-display text-3xl font-bold tracking-[-0.02em]">The feed didn’t load.</h1>
+        <p className="mt-3 text-text-secondary">Something went wrong on our side.</p>
+        <Button className="mt-6 h-10 rounded-sm font-semibold" onClick={reset}>
           Try again
-        </button>
+        </Button>
       </div>
     </PageShell>
   );
