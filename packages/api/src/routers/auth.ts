@@ -27,7 +27,7 @@ export const authRouter = router({
       }
 
       // Username content check
-      if (!checkContent(input.username)) {
+      if (!checkContent(input.username, "name")) {
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "Username contains inappropriate content",
@@ -35,7 +35,7 @@ export const authRouter = router({
       }
 
       // Display name content check (only when explicitly provided)
-      if (input.displayName && !checkContent(input.displayName)) {
+      if (input.displayName && !checkContent(input.displayName, "name")) {
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "Display name contains inappropriate content",

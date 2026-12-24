@@ -231,11 +231,14 @@ export const userRouter = router({
   updateProfile: protectedProcedure
     .input(updateProfileSchema)
     .mutation(async ({ input, ctx }) => {
-      if (input.displayName !== undefined && !checkContent(input.displayName)) {
+      if (input.displayName !== undefined && !checkContent(input.displayName, "name")) {
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "Display name contains inappropriate content",
         });
+      }
+      if (input.bio && !checkContent(input.bio)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Bio contains inappropriate content" });
       }
 
       const set: Partial<typeof users.$inferInsert> = { updatedAt: new Date() };
@@ -280,7 +283,7 @@ export const userRouter = router({
         }
       }
 
-      if (!checkContent(normalizedUsername)) {
+      if (!checkContent(normalizedUsername, "name")) {
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "Username contains inappropriate content",
