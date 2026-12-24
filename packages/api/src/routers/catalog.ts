@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { eq, and, inArray, desc, gte, sql } from "drizzle-orm";
+import { eq, and, inArray, isNotNull, desc, gte, sql } from "drizzle-orm";
 import { artists, albums, tracks, albumEntries } from "@groovelog/db";
 import type { DB } from "@groovelog/db";
 import { router, publicProcedure } from "../trpc";
 import { NO_RATINGS, getRatingDistribution, getRatingStats, getUserRatings } from "../lib/community";
+import { savedAlbums, searchLocal } from "../lib/local-search";
 import {
   getSpotifyClient,
   getBestImage,
@@ -37,9 +38,10 @@ export async function upsertArtist(
       target: artists.spotifyId,
       set: {
         name: artist.name,
-        imageUrl: artist.images ? (artist.images[0]?.url ?? null) : null,
-        genres: artist.genres ?? [],
-        popularity: artist.popularity ?? 0,
+        // Artists that arrive attached to an album or song have only a name; keep what we already know.
+        ...(artist.images ? { imageUrl: artist.images[0]?.url ?? null } : {}),
+        ...(artist.genres ? { genres: artist.genres } : {}),
+        ...(artist.popularity !== undefined ? { popularity: artist.popularity } : {}),
         updatedAt: new Date(),
       },
     })
@@ -135,9 +137,80 @@ async function withRatings<T>(
   }));
 }
 
+/** Ratings for albums that may not be in our database yet. */
+async function rateBySpotifyId<T extends { album: { spotifyId: string } }>(ctx: Parameters<typeof withRatings>[0], rows: T[]) {
+  const saved = await savedAlbums(ctx.db, rows.map((r) => r.album.spotifyId));
+  const rated = new Map((await withRatings(ctx, "album", saved, (a) => a.id)).map((r) => [r.spotifyId, r]));
+  return rows.map((row) => {
+    const r = rated.get(row.album.spotifyId);
+    return { ...row, avgRating: r?.avgRating ?? null, ratingCount: r?.ratingCount ?? 0, userRating: r?.userRating ?? null };
+  });
+}
+
 // ─── Router ───────────────────────────────────────────────────────────────────
 
 export const catalogRouter = router({
+  /**
+   * Albums, artists and songs for a query in one Spotify request, for results as you type.
+   * Nothing is saved to the catalog: an album is stored when someone opens it.
+   */
+  searchAll: publicProcedure
+    .input(z.object({ query: z.string().trim().min(1).max(200) }))
+    .query(async ({ input, ctx }) => {
+      const query = input.query.toLowerCase().replace(/\s+/g, " ");
+      const found = await getSpotifyClient(ctx.redis)
+        .search(query, "album,artist,track")
+        .catch(() => null);
+
+      // Full albums ahead of singles; otherwise Spotify's order, which is by relevance.
+      const items = (found?.albums?.items ?? []).filter((a) => a.images.length > 0);
+      const results = found
+        ? {
+            albums: [...items.filter((a) => a.album_type !== "single"), ...items.filter((a) => a.album_type === "single")].map((a) => ({
+              album: { spotifyId: a.id, title: a.name, coverUrl: getBestImage(a.images), releaseDate: a.release_date as string | null },
+              artist: { spotifyId: a.artists[0]?.id ?? "", name: a.artists[0]?.name ?? "" },
+            })),
+            // Artists without a photo are nearly always lookalike or empty profiles.
+            artists: (found.artists?.items ?? [])
+              .filter((a) => a.images?.length)
+              .map((a) => ({ spotifyId: a.id, name: a.name, imageUrl: a.images?.[0]?.url ?? null })),
+            tracks: (found.tracks?.items ?? []).map((t) => ({
+              spotifyId: t.id,
+              title: t.name,
+              artist: t.artists[0]?.name ?? "",
+              albumTitle: t.album?.name ?? "",
+              coverUrl: t.album ? getBestImage(t.album.images) : null,
+            })),
+          }
+        : await searchLocal(ctx.db, query);
+
+      return { ...results, albums: await rateBySpotifyId(ctx, results.albums), limited: !found };
+    }),
+
+  /** Albums members have logged, most recent first. */
+  getRecentlyLogged: publicProcedure.query(async ({ ctx }) => {
+    const rows = await ctx.db
+      .select({
+        spotifyId: albums.spotifyId,
+        title: albums.title,
+        artist: artists.name,
+        coverUrl: albums.coverUrl,
+        releaseDate: albums.releaseDate,
+      })
+      .from(albumEntries)
+      .innerJoin(albums, eq(albums.id, albumEntries.albumId))
+      .innerJoin(artists, eq(artists.id, albums.artistId))
+      .where(and(eq(albumEntries.status, "published"), isNotNull(albums.coverUrl)))
+      .groupBy(albums.id, artists.name)
+      .orderBy(desc(sql`MAX(${albumEntries.publishedAt})`))
+      .limit(96);
+    return rows.map(({ releaseDate, coverUrl, ...a }) => ({
+      ...a,
+      coverUrl: coverUrl as string,
+      year: releaseDate?.slice(0, 4) ?? null,
+    }));
+  }),
+
   search: publicProcedure
     .input(
       z.object({
@@ -149,7 +222,18 @@ export const catalogRouter = router({
     .query(async ({ input, ctx }) => {
       const offset = input.cursor ?? 0;
       const spotify = getSpotifyClient(ctx.redis);
-      const searchResult = await spotify.search(input.query, input.type, offset);
+      const searchResult = await spotify.search(input.query, input.type, offset).catch(() => null);
+      if (!searchResult) {
+        // Everything we have comes back at once, so there's never a next page.
+        const local = offset === 0 ? await searchLocal(ctx.db, input.query) : { albums: [], artists: [], tracks: [] };
+        return {
+          albums: input.type === "album" ? await rateBySpotifyId(ctx, local.albums) : [],
+          artists: input.type === "artist" ? local.artists : [],
+          tracks: input.type === "track" ? local.tracks : [],
+          nextCursor: undefined,
+          limited: true,
+        };
+      }
 
       const albumResults: Array<{
         album: typeof albums.$inferSelect;
@@ -199,11 +283,21 @@ export const catalogRouter = router({
 
       const nextOffset = offset + 10;
       return {
-        albums: await withRatings(ctx, "album", albumResults, (r) => r.album.id),
-        tracks: await withRatings(ctx, "track", trackResults, (r) => r.track.id),
-        artists: artistResults,
-        total,
+        albums: (await withRatings(ctx, "album", albumResults, (r) => r.album.id)).map(({ album, artist, ...ratings }) => ({
+          album: { spotifyId: album.spotifyId, title: album.title, coverUrl: album.coverUrl, releaseDate: album.releaseDate },
+          artist: { spotifyId: artist.spotifyId, name: artist.name },
+          ...ratings,
+        })),
+        tracks: trackResults.map(({ track, album, artist }) => ({
+          spotifyId: track.spotifyId,
+          title: track.title,
+          artist: artist.name,
+          albumTitle: album.title,
+          coverUrl: album.coverUrl,
+        })),
+        artists: artistResults.map((a) => ({ spotifyId: a.spotifyId, name: a.name, imageUrl: a.imageUrl })),
         nextCursor: nextOffset < total ? nextOffset : undefined,
+        limited: false,
       };
     }),
 
@@ -218,11 +312,7 @@ export const catalogRouter = router({
         throw new TRPCError({ code: "NOT_FOUND", message: "Album has no artist" });
       }
 
-      const artist = await upsertArtist(ctx, {
-        ...primaryArtist,
-        genres: spotifyAlbum.genres,
-        popularity: spotifyAlbum.popularity,
-      });
+      const artist = await upsertArtist(ctx, primaryArtist);
 
       const album = await upsertAlbum(ctx, spotifyAlbum, artist.id);
 

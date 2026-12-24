@@ -312,6 +312,36 @@ export const userRouter = router({
       return { username: updated.username };
     }),
 
+  /** Members who have logged something, most recent first: people to look at before typing a name. */
+  listActive: publicProcedure.query(async ({ ctx }) => {
+    const viewerId = ctx.session?.user?.id ?? null;
+    const rows = await ctx.db
+      .select({
+        id: users.id,
+        username: users.username,
+        displayName: users.displayName,
+        avatarUrl: users.avatarUrl,
+        isDayOne: users.isDayOne,
+        albumCount: sql<number>`COUNT(*)::int`,
+      })
+      .from(albumEntries)
+      .innerJoin(users, eq(users.id, albumEntries.userId))
+      .where(and(eq(albumEntries.status, "published"), viewerId ? ne(users.id, viewerId) : undefined))
+      .groupBy(users.id)
+      .orderBy(desc(sql`MAX(${albumEntries.publishedAt})`))
+      .limit(20);
+
+    const followed =
+      viewerId && rows.length > 0
+        ? await ctx.db
+            .select({ id: follows.followingId })
+            .from(follows)
+            .where(and(eq(follows.followerId, viewerId), inArray(follows.followingId, rows.map((r) => r.id))))
+        : [];
+    const followedIds = new Set(followed.map((f) => f.id));
+    return rows.map((r) => ({ ...r, isFollowing: followedIds.has(r.id) }));
+  }),
+
   search: publicProcedure
     .input(searchUsersSchema)
     .query(async ({ input, ctx }) => {

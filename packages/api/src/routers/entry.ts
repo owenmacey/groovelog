@@ -539,6 +539,16 @@ export const entryRouter = router({
       return entry ?? null;
     }),
 
+  /** Spotify ids of every album in the viewer's log, to mark them on walls of covers. */
+  listMyAlbumIds: protectedProcedure.query(async ({ ctx }) => {
+    const rows = await ctx.db
+      .select({ spotifyId: albums.spotifyId })
+      .from(albumEntries)
+      .innerJoin(albums, eq(albums.id, albumEntries.albumId))
+      .where(and(eq(albumEntries.userId, ctx.user.id), eq(albumEntries.status, "published")));
+    return rows.map((r) => r.spotifyId);
+  }),
+
   /** Everyone's published entries for an album: the ones with a review first, then most liked, then newest. */
   listAlbumEntries: publicProcedure
     .input(listAlbumEntriesSchema)

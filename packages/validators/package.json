@@ -8,6 +8,10 @@
       "import": "./src/index.ts",
       "types": "./src/index.ts"
     },
+    "./discover": {
+      "import": "./src/discover.ts",
+      "types": "./src/discover.ts"
+    },
     "./rating": {
       "import": "./src/rating.ts",
       "types": "./src/rating.ts"

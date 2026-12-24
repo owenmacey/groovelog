@@ -92,11 +92,21 @@ export type SpotifySearchResponse = z.infer<typeof SpotifySearchResponseSchema>;
 
 // ─── SpotifyClient ────────────────────────────────────────────────────────────
 
+/** Spotify has told us to wait. Asking again before it's ready only makes the wait longer. */
+export class SpotifyBusyError extends Error {
+  constructor(path: string) {
+    super(`Spotify is limiting us, skipped ${path}`);
+    this.name = "SpotifyBusyError";
+  }
+}
+
 export class SpotifyClient {
   private readonly clientId: string;
   private readonly clientSecret: string;
   private readonly redis: Redis;
   private readonly SEARCH_CACHE_TTL = 3600; // 1 hour
+  /** Searches use up Spotify's allowance fastest and their results barely change. */
+  private readonly QUERY_CACHE_TTL = 3600 * 24;
   private readonly TOKEN_CACHE_KEY = "spotify:access_token";
 
   constructor(clientId: string, clientSecret: string, redis: Redis) {
@@ -157,11 +167,21 @@ export class SpotifyClient {
     path: string,
     schema: z.ZodType<T>
   ): Promise<T> {
+    // Spotify limits searches separately from everything else, so one can be off while the other works.
+    const blockKey = `spotify:blocked:${path.startsWith("/search") ? "search" : "other"}`;
+    if (await this.cacheGet(blockKey)) throw new SpotifyBusyError(path);
+
     const token = await this.getAccessToken();
     const res = await fetch(`https://api.spotify.com/v1${path}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
 
+    if (res.status === 429) {
+      const seconds = Math.max(1, Math.ceil(Number(res.headers.get("retry-after")) || 30));
+      console.error(`[spotify] rate limited for ${seconds}s (${path})`);
+      await this.cacheSet(blockKey, seconds, "1");
+      throw new SpotifyBusyError(path);
+    }
     if (!res.ok) {
       const body = await res.text().catch(() => "(unreadable)");
       console.error(`[spotify] API error — status ${res.status} for ${path}:`, body);
@@ -180,7 +200,7 @@ export class SpotifyClient {
 
   async search(
     query: string,
-    type: "album" | "track" | "artist",
+    type: "album" | "track" | "artist" | "album,artist,track",
     offset = 0
   ): Promise<SpotifySearchResponse> {
     console.log(`[spotify] search query="${query}" type=${type} offset=${offset}`);
@@ -202,7 +222,7 @@ export class SpotifyClient {
     console.log(
       `[spotify] search results — albums:${result.albums?.items.length ?? 0} tracks:${result.tracks?.items.length ?? 0} artists:${result.artists?.items.length ?? 0}`
     );
-    await this.cacheSet(cacheKey, this.SEARCH_CACHE_TTL, JSON.stringify(result));
+    await this.cacheSet(cacheKey, this.QUERY_CACHE_TTL, JSON.stringify(result));
     return result as SpotifySearchResponse;
   }
 

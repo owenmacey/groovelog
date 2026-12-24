@@ -6,6 +6,7 @@ import { BackButton } from "@/components/layout/BackButton";
 import { PageShell } from "@/components/layout/PageShell";
 import { HalfStarRating } from "@/components/rating/HalfStarRating";
 import { trpc } from "@/lib/trpc";
+import { usePageTitle } from "@/lib/use-page-title";
 import { formatDurationMs, formatRating } from "@/lib/utils";
 import { TrackRaters } from "./TrackRaters";
 import { TrackSkeleton } from "./TrackSkeleton";
@@ -18,6 +19,7 @@ const secondary =
 export function TrackContent({ spotifyId }: { spotifyId: string }) {
   const { data: me, isLoading: meLoading } = trpc.auth.me.useQuery();
   const { data, isLoading, error } = trpc.catalog.getTrack.useQuery({ spotifyId });
+  usePageTitle(data && `${data.track.title} by ${data.artist.name}`);
   const albumSpotifyId = data?.album.spotifyId ?? "";
   const mine = trpc.entry.getMyAlbumEntry.useQuery({ albumSpotifyId }, { enabled: !!me && !!albumSpotifyId });
 

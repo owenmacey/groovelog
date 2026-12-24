@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/Button";
 import { EntryEditor, type EntryData } from "@/components/entry/EntryEditor";
 import { ShareCardButton } from "@/components/share/ShareCardDialog";
 import { trpc } from "@/lib/trpc";
+import { usePageTitle } from "@/lib/use-page-title";
 import { formatRating } from "@/lib/utils";
 import { AlbumEntries } from "./AlbumEntries";
 import { AlbumSkeleton } from "./AlbumSkeleton";
@@ -31,6 +32,7 @@ export function AlbumContent({ spotifyId, autoLog = false }: { spotifyId: string
   const utils = trpc.useUtils();
   const { data: me, isLoading: meLoading } = trpc.auth.me.useQuery();
   const { data, isLoading, error } = trpc.catalog.getAlbum.useQuery({ spotifyId });
+  usePageTitle(data && `${data.album.title} by ${data.artist.name}`);
   const mine = trpc.entry.getMyAlbumEntry.useQuery({ albumSpotifyId: spotifyId }, { enabled: !!me });
 
   // The log editor takes the place of the page's reviews and tracks while it's open.

@@ -1,23 +1,20 @@
-import { and, eq } from "drizzle-orm";
-import { albumEntries, userMusicPreferences } from "@groovelog/db";
-import type { UserMusicPreferences } from "@groovelog/db";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { albumEntries, albums, artists, userMusicPreferences } from "@groovelog/db";
 import { ONBOARDING_GENRES, savePreferencesInputSchema } from "@groovelog/validators";
-import { protectedProcedure, router } from "../trpc";
+import { GENRES, WELL_KNOWN_ARTISTS, discoverAlbums, discoverByArtist, type WallAlbum } from "@groovelog/validators/discover";
+import { protectedProcedure, router, type Context } from "../trpc";
 import { getSpotifyClient } from "../lib/spotify";
-import type { SpotifyAlbumSimple, SpotifyClient } from "../lib/spotify";
+import type { SpotifyAlbumSimple } from "../lib/spotify";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export type WallAlbum = {
-  spotifyId: string;
-  title: string;
-  artist: string;
-  coverUrl: string;
-  year: string | null;
-};
+export type { WallAlbum };
 
 const WALL_MAX = 60;
-const WALL_CACHE_TTL = 60 * 60; // 1 hour
+const ARTIST_CACHE_TTL = 60 * 60 * 24 * 30;
+/** Spotify locks the whole site out of search for hours after a burst, so one wall can only ask it about this many artists. */
+const MAX_LOOKUPS = 10;
+const MY_WALL_ARTISTS = 14;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -66,27 +63,6 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
   return out;
 }
 
-/** Finds the Spotify album for a title and artist, or null when there's no confident match. */
-async function matchOnSpotify(spotify: SpotifyClient, album: { title: string; artist: string }): Promise<SpotifyAlbumSimple | null> {
-  const title = normalize(album.title);
-  const artist = normalize(album.artist);
-  try {
-    // Apostrophes break Spotify's fielded search ("artist:D'Angelo" finds nothing), so drop them.
-    const q = (v: string) => v.replace(/['’]/g, "");
-    const res = await spotify.search(`album:${q(cleanTitle(album.title))} artist:${q(album.artist)}`, "album");
-    const items = res.albums?.items ?? [];
-    const sameArtist = items.filter((a) => a.artists.some((ar) => normalize(ar.name) === artist));
-    return (
-      sameArtist.find((a) => normalize(a.name) === title) ??
-      sameArtist.find((a) => normalize(a.name).startsWith(title) || title.startsWith(normalize(a.name))) ??
-      null
-    );
-  } catch (err) {
-    console.warn("[onboarding] Spotify match failed for", album.title, err instanceof Error ? err.message : err);
-    return null;
-  }
-}
-
 /** Live records, remixes, compilations and split-disc releases: not what someone means by "an album I've heard". */
 const NOT_A_STUDIO_ALBUM =
   /(\(|\[|-\s*)live\b|\blive$|\blive\s+(at|in|from|on)\b|\b(rmx|remix(es|ed)?)\b|\b(greatest hits|best of|anthology|b-sides|collection|demos)\b|\bdis[ck]\s*\d/i;
@@ -94,50 +70,44 @@ const NOT_A_STUDIO_ALBUM =
 const REISSUE = /\b(deluxe|edition|remaster(ed)?|anniversary|expanded|super)\b/i;
 
 /**
- * Up to `perArtist` albums by an artist, best known first. Spotify's search is
- * ranked by popularity (the artist-albums endpoint is newest-first and its
- * top-tracks endpoint is closed to this app), so search is the better source;
- * the discography listing is the fallback.
+ * An artist's studio albums, best known first. Spotify's search is ranked by popularity (its
+ * artist-albums endpoint is newest-first and top-tracks is closed to this app). One search per
+ * artist, remembered for a month and shared by everyone; when Spotify can't be asked, the
+ * hand-picked list fills in.
  */
-async function artistAlbums(
-  spotify: SpotifyClient,
-  artist: { id: string; name?: string },
-  perArtist: number
-): Promise<SpotifyAlbumSimple[]> {
-  const seen = new Set<string>();
-  const out: SpotifyAlbumSimple[] = [];
-  const take = (items: SpotifyAlbumSimple[]) => {
-    for (const a of items) {
-      if (out.length >= perArtist) return;
-      if (a.album_type !== "album" || !a.artists.some((ar) => ar.id === artist.id)) continue;
-      if (NOT_A_STUDIO_ALBUM.test(a.name)) continue;
-      const key = normalize(a.name);
-      if (seen.has(key)) {
-        // Prefer the original release's cover over a "Deluxe Edition" reissue of the same album.
-        const i = out.findIndex((o) => normalize(o.name) === key);
-        if (i >= 0 && REISSUE.test(out[i]!.name) && !REISSUE.test(a.name)) out[i] = a;
-        continue;
-      }
-      seen.add(key);
-      out.push(a);
-    }
-  };
+async function artistAlbums(ctx: WallContext, artist: { id: string; name: string }, lookups: { left: number }): Promise<WallAlbum[]> {
+  const cacheKey = `artist:albums:v1:${artist.id}`;
+  const cached = await cacheGet(ctx.redis, cacheKey);
+  if (cached) return JSON.parse(cached) as WallAlbum[];
 
+  const fallback = discoverByArtist(artist.name);
+  if (lookups.left <= 0) return fallback;
+  lookups.left--;
+
+  let items: SpotifyAlbumSimple[];
   try {
-    const name = artist.name ?? (await spotify.getArtist(artist.id)).name;
-    const q = `artist:"${name.replace(/"/g, "")}"`;
-    const pages = await Promise.all([spotify.search(q, "album", 0), spotify.search(q, "album", 10)]);
-    take(pages.flatMap((p) => p.albums?.items ?? []));
-  } catch (err) {
-    console.warn("[onboarding] album search failed for", artist.id, err instanceof Error ? err.message : err);
+    const found = await getSpotifyClient(ctx.redis).search(`artist:"${artist.name.replace(/"/g, "")}"`, "album");
+    items = found.albums?.items ?? [];
+  } catch {
+    // Most likely it's limiting us. Stop asking for the rest of this wall.
+    lookups.left = 0;
+    return fallback;
   }
 
-  if (out.length < Math.min(2, perArtist)) {
-    try {
-      take((await spotify.getArtistAlbums(artist.id, 0, 10, "album")).items);
-    } catch (err) {
-      console.warn("[onboarding] artist albums failed for", artist.id, err instanceof Error ? err.message : err);
-    }
+  const byTitle = new Map<string, SpotifyAlbumSimple>();
+  for (const a of items) {
+    if (a.album_type !== "album" || !a.artists.some((ar) => ar.id === artist.id) || NOT_A_STUDIO_ALBUM.test(a.name)) continue;
+    const key = normalize(a.name);
+    const have = byTitle.get(key);
+    // Prefer the original release's cover over a "Deluxe Edition" reissue of the same album.
+    if (!have || (REISSUE.test(have.name) && !REISSUE.test(a.name))) byTitle.set(key, a);
+  }
+  const out = Array.from(byTitle.values()).map(toWallAlbum).filter((a) => a !== null);
+  for (const a of fallback) if (!byTitle.has(normalize(a.title))) out.push(a);
+  try {
+    await ctx.redis.setex(cacheKey, ARTIST_CACHE_TTL, JSON.stringify(out));
+  } catch {
+    // cache write skipped
   }
   return out;
 }
@@ -145,49 +115,29 @@ async function artistAlbums(
 const compact = (s: string) => normalize(s).replace(/\s+/g, "");
 const PLAYLIST_STYLE = /\b(vibes|playlist|mix|hits|essentials|lofi|lo-fi)\b|#\s*\d/i;
 
-/**
- * A handful of albums for one genre. Spotify's `genre:` filter now returns nothing for
- * most genres, so: the genre tile's own reference album first, then artists from the
- * genre filter where it still works, then a plain-text album search.
- */
-async function genreAlbums(spotify: SpotifyClient, genre: string, exclude: Set<string>): Promise<SpotifyAlbumSimple[]> {
-  const out: SpotifyAlbumSimple[] = [];
-  const g = normalize(genre);
-
-  const anchor = ONBOARDING_GENRES.find((t) => normalize(t.genre) === g);
-  if (anchor) {
-    const m = await matchOnSpotify(spotify, { title: anchor.album, artist: anchor.artist });
-    if (m) out.push(m);
-  }
-
+/** Albums for a genre: the hand-picked ones, or a plain-text search for a genre someone typed in themselves. */
+async function genreAlbums(ctx: WallContext, genre: string, lookups: { left: number }): Promise<WallAlbum[]> {
+  const known = GENRES.find((g) => normalize(g) === normalize(genre));
+  if (known) return discoverAlbums(known);
+  if (lookups.left <= 0) return [];
+  lookups.left--;
   try {
-    const res = await spotify.search(`genre:"${genre.toLowerCase()}"`, "artist");
-    const artists = (res.artists?.items ?? []).filter((a) => !exclude.has(a.id)).slice(0, 3);
-    const lists = await mapLimit(artists, 3, (a) => artistAlbums(spotify, { id: a.id, name: a.name }, 2));
-    out.push(...interleave(lists));
+    const found = await getSpotifyClient(ctx.redis).search(genre.toLowerCase(), "album");
+    return (found.albums?.items ?? [])
+      .filter(
+        (a) =>
+          a.album_type === "album" &&
+          // Skip playlist-style uploads: albums called "Shoegaze", artists called "Citypopvibes", "Vibes #5".
+          !compact(a.name).includes(compact(genre)) &&
+          !a.artists.some((ar) => compact(ar.name).includes(compact(genre))) &&
+          !PLAYLIST_STYLE.test(a.name) &&
+          !NOT_A_STUDIO_ALBUM.test(a.name)
+      )
+      .map(toWallAlbum)
+      .filter((a) => a !== null);
   } catch {
-    // fall through to text search
+    return [];
   }
-
-  if (out.length < 4) {
-    try {
-      const res = await spotify.search(genre, "album");
-      out.push(
-        ...(res.albums?.items ?? []).filter(
-          (a) =>
-            a.album_type === "album" &&
-            // Skip playlist-style uploads: albums called "Shoegaze", artists called "Citypopvibes", "Vibes #5".
-            !compact(a.name).includes(compact(genre)) &&
-            !a.artists.some((ar) => compact(ar.name).includes(compact(genre))) &&
-            !PLAYLIST_STYLE.test(a.name) &&
-            !NOT_A_STUDIO_ALBUM.test(a.name)
-        )
-      );
-    } catch {
-      // nothing more to add
-    }
-  }
-  return out.slice(0, 6);
 }
 
 /** Takes one from each list in turn, so no single artist fills the top of the wall. */
@@ -200,44 +150,47 @@ function interleave<T>(lists: T[][]): T[] {
   return out;
 }
 
-async function buildWall(spotify: SpotifyClient, prefs: UserMusicPreferences): Promise<WallAlbum[]> {
+type WallContext = Pick<Context, "db" | "redis">;
+
+/** Names for artists we only know by Spotify id: from the hand-picked list, then our catalog, then Spotify. */
+async function nameArtists(ctx: WallContext, ids: string[]): Promise<{ id: string; name: string }[]> {
+  const names = new Map(WELL_KNOWN_ARTISTS.map((a) => [a.spotifyId, a.name]));
+  const unknown = ids.filter((id) => !names.has(id));
+  if (unknown.length > 0) {
+    const rows = await ctx.db.select({ id: artists.spotifyId, name: artists.name }).from(artists).where(inArray(artists.spotifyId, unknown));
+    for (const r of rows) names.set(r.id, r.name);
+  }
+  await mapLimit(ids.filter((id) => !names.has(id)), 2, async (id) => {
+    try {
+      names.set(id, (await getSpotifyClient(ctx.redis).getArtist(id)).name);
+    } catch {
+      // Left out of the wall.
+    }
+  });
+  return ids.flatMap((id) => (names.has(id) ? [{ id, name: names.get(id)! }] : []));
+}
+
+/** Albums by these artists and in these genres, woven two-to-one so genres show up near the top, not only at the end. */
+async function buildWall(ctx: WallContext, taste: { artists: { id: string; name: string }[]; genres: string[] }): Promise<WallAlbum[]> {
   const wall: WallAlbum[] = [];
-  const seenIds = new Set<string>();
-  const seenNames = new Set<string>();
-  const push = (a: WallAlbum | null) => {
+  const seen = new Set<string>();
+  const push = (a: WallAlbum | undefined) => {
     if (!a || wall.length >= WALL_MAX) return;
     const nameKey = `${normalize(a.artist)}|${normalize(a.title)}`;
-    if (seenIds.has(a.spotifyId) || seenNames.has(nameKey)) return;
-    seenIds.add(a.spotifyId);
-    seenNames.add(nameKey);
+    if (seen.has(a.spotifyId) || seen.has(nameKey)) return;
+    seen.add(a.spotifyId).add(nameKey);
     wall.push(a);
   };
 
-  // Albums by the artists they picked, and by a few artists from each genre they chose,
-  // fetched together and woven two-to-one so genre picks show up near the top, not only at the end.
-  const picked = new Set(prefs.artistSpotifyIds);
-  const [artistLists, genreLists] = await Promise.all([
-    prefs.artistSpotifyIds.length > 0
-      ? (async () => {
-          const budget = prefs.genres.length > 0 ? Math.round(WALL_MAX * 0.65) : WALL_MAX;
-          const perArtist = Math.max(3, Math.ceil(budget / prefs.artistSpotifyIds.length));
-          return mapLimit(prefs.artistSpotifyIds, 5, (id) => artistAlbums(spotify, { id }, perArtist));
-        })()
-      : Promise.resolve([] as SpotifyAlbumSimple[][]),
-    prefs.genres.length > 0
-      ? mapLimit(prefs.genres.slice(0, 6), 3, (g) => genreAlbums(spotify, g, picked))
-      : Promise.resolve([] as SpotifyAlbumSimple[][]),
-  ]);
+  const lookups = { left: MAX_LOOKUPS };
+  const fromArtists = interleave(await mapLimit(taste.artists, 3, (a) => artistAlbums(ctx, a, lookups)));
+  const fromGenres = interleave(await mapLimit(taste.genres, 2, (g) => genreAlbums(ctx, g, lookups)));
 
-  const fromArtists = interleave(artistLists);
-  const fromGenres = interleave(genreLists);
-  let ai = 0;
-  let gi = 0;
-  while (wall.length < WALL_MAX && (ai < fromArtists.length || gi < fromGenres.length)) {
-    for (let k = 0; k < 2 && ai < fromArtists.length; k++) push(toWallAlbum(fromArtists[ai++]!));
-    if (gi < fromGenres.length) push(toWallAlbum(fromGenres[gi++]!));
+  for (let ai = 0, gi = 0; wall.length < WALL_MAX && (ai < fromArtists.length || gi < fromGenres.length); ) {
+    push(fromArtists[ai++]);
+    push(fromArtists[ai++]);
+    push(fromGenres[gi++]);
   }
-
   return wall;
 }
 
@@ -297,17 +250,42 @@ export const onboardingRouter = router({
     });
     if (!prefs || prefs.source === "skipped") return { albums: [] as WallAlbum[], source: prefs?.source ?? null };
 
-    const cacheKey = `onboarding:wall:v6:${ctx.user.id}:${prefs.updatedAt.getTime()}`;
-    const cached = await cacheGet(ctx.redis, cacheKey);
-    if (cached) return { albums: JSON.parse(cached) as WallAlbum[], source: prefs.source };
-
-    const albums = await buildWall(getSpotifyClient(ctx.redis), prefs);
-    try {
-      await ctx.redis.setex(cacheKey, WALL_CACHE_TTL, JSON.stringify(albums));
-    } catch {
-      // cache write skipped
-    }
+    const albums = await buildWall(ctx, { artists: await nameArtists(ctx, prefs.artistSpotifyIds), genres: prefs.genres });
     return { albums, source: prefs.source };
+  }),
+
+  /**
+   * "For you" on the Browse page: albums they haven't logged, by artists whose albums they've rated
+   * 3.5 stars or more and by the artists and genres they picked when they joined. Empty when there's nothing to go on.
+   */
+  getMyWall: protectedProcedure.query(async ({ ctx }) => {
+    const [prefs, liked, logged] = await Promise.all([
+      ctx.db.query.userMusicPreferences.findFirst({ where: eq(userMusicPreferences.userId, ctx.user.id) }),
+      ctx.db
+        .select({ id: artists.spotifyId, name: artists.name })
+        .from(albumEntries)
+        .innerJoin(albums, eq(albums.id, albumEntries.albumId))
+        .innerJoin(artists, eq(artists.id, albums.artistId))
+        .where(and(eq(albumEntries.userId, ctx.user.id), eq(albumEntries.status, "published"), gte(albumEntries.overallRating, 7)))
+        .groupBy(artists.id)
+        .orderBy(desc(sql`MAX(${albumEntries.overallRating})`), desc(sql`MAX(${albumEntries.publishedAt})`))
+        .limit(MY_WALL_ARTISTS),
+      ctx.db
+        .select({ spotifyId: albums.spotifyId, title: albums.title, artist: artists.name })
+        .from(albumEntries)
+        .innerJoin(albums, eq(albums.id, albumEntries.albumId))
+        .innerJoin(artists, eq(artists.id, albums.artistId))
+        .where(and(eq(albumEntries.userId, ctx.user.id), eq(albumEntries.status, "published"))),
+    ]);
+
+    const likedIds = new Set(liked.map((a) => a.id));
+    const picked = (prefs?.artistSpotifyIds ?? []).filter((id) => !likedIds.has(id)).slice(0, MY_WALL_ARTISTS - liked.length);
+    const wall = await buildWall(ctx, { artists: [...liked, ...(await nameArtists(ctx, picked))], genres: prefs?.genres ?? [] });
+
+    const nameKey = (a: { title: string; artist: string }) => `${normalize(a.artist)}|${normalize(a.title)}`;
+    const loggedIds = new Set(logged.map((a) => a.spotifyId));
+    const loggedNames = new Set(logged.map(nameKey));
+    return { albums: wall.filter((a) => !loggedIds.has(a.spotifyId) && !loggedNames.has(nameKey(a))) };
   }),
 
   /** Marks onboarding as finished (or skipped). */

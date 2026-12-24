@@ -4,17 +4,18 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
-import { Search, Menu, X, Rss, Users, PenLine, UserPlus } from "lucide-react";
+import { Search, Menu, X, Rss, Users, PenLine, UserPlus, LayoutGrid } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { UserAvatar } from "@/components/social/UserAvatar";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
+import { NavSearch } from "./NavSearch";
 import { toast } from "sonner";
 
 export function Navbar() {
   const { data: user } = trpc.auth.me.useQuery();
   const [menuOpen, setMenuOpen] = useState(false);
-  // The search page has its own big search box, so the navbar one steps aside there.
+  // The browse page has its own big search box, so the navbar one steps aside there.
   const showSearch = usePathname() !== "/search";
 
   const logoutMutation = trpc.auth.logout.useMutation({
@@ -55,30 +56,32 @@ export function Navbar() {
           </Link>
 
           {/* Desktop nav links */}
-          {user && (
-          <nav className="hidden sm:flex items-center gap-1">
-            <NavLink href="/feed">
-              <Rss className="h-3.5 w-3.5" />
-              Feed
-            </NavLink>
-            <NavLink href="/search?type=people">
-              <Users className="h-3.5 w-3.5" />
-              People
+          <nav className="hidden items-center lg:flex xl:gap-1">
+            <NavLink href="/search">
+              <LayoutGrid className="h-3.5 w-3.5" />
+              Browse
             </NavLink>
             {user && (
-              <NavLink href="/drafts">
-                <PenLine className="h-3.5 w-3.5" />
-                Drafts
-              </NavLink>
-            )}
-            {user && (
-              <NavLink href="/invite">
-                <UserPlus className="h-3.5 w-3.5" />
-                Invite
-              </NavLink>
+              <>
+                <NavLink href="/feed">
+                  <Rss className="h-3.5 w-3.5" />
+                  Feed
+                </NavLink>
+                <NavLink href="/search?type=people">
+                  <Users className="h-3.5 w-3.5" />
+                  People
+                </NavLink>
+                <NavLink href="/drafts">
+                  <PenLine className="h-3.5 w-3.5" />
+                  Drafts
+                </NavLink>
+                <NavLink href="/invite">
+                  <UserPlus className="h-3.5 w-3.5" />
+                  Invite
+                </NavLink>
+              </>
             )}
           </nav>
-          )}
 
           {/* Right side */}
           <div className="flex items-center gap-2">
@@ -102,7 +105,7 @@ export function Navbar() {
                   size="sm"
                   loading={logoutMutation.isPending}
                   onClick={() => logoutMutation.mutate()}
-                  className="hidden sm:inline-flex"
+                  className="hidden whitespace-nowrap lg:inline-flex"
                 >
                   Sign out
                 </Button>
@@ -126,7 +129,7 @@ export function Navbar() {
 
             {/* Mobile hamburger */}
             <button
-              className="sm:hidden flex items-center justify-center h-8 w-8 rounded-md text-text-secondary hover:text-text-primary hover:bg-bg-elevated transition-colors"
+              className="lg:hidden flex items-center justify-center h-8 w-8 rounded-md text-text-secondary hover:text-text-primary hover:bg-bg-elevated transition-colors"
               onClick={() => setMenuOpen((o) => !o)}
               aria-label={menuOpen ? "Close menu" : "Open menu"}
             >
@@ -138,16 +141,18 @@ export function Navbar() {
 
       {/* Mobile slide-down menu */}
       {menuOpen && (
-        <div className="sm:hidden border-t border-border-default bg-bg-base shadow-lg">
+        <div className="lg:hidden border-t border-border-default bg-bg-base shadow-lg">
           <nav className="mx-auto max-w-7xl px-4 py-3 space-y-0.5">
-            <MobileNavLink href="/feed" onClick={closeMenu}>
-              <Rss className="h-4 w-4 shrink-0" />
-              Feed
-            </MobileNavLink>
             <MobileNavLink href="/search" onClick={closeMenu}>
-              <Search className="h-4 w-4 shrink-0" />
-              Search
+              <LayoutGrid className="h-4 w-4 shrink-0" />
+              Browse and search
             </MobileNavLink>
+            {user && (
+              <MobileNavLink href="/feed" onClick={closeMenu}>
+                <Rss className="h-4 w-4 shrink-0" />
+                Feed
+              </MobileNavLink>
+            )}
             <MobileNavLink href="/search?type=people" onClick={closeMenu}>
               <Users className="h-4 w-4 shrink-0" />
               People
@@ -203,28 +208,6 @@ export function Navbar() {
         </div>
       )}
     </header>
-  );
-}
-
-/** Plain GET form: submitting opens the search page with album results. */
-function NavSearch() {
-  return (
-    <form action="/search" method="get" role="search" className="relative hidden lg:block mr-2">
-      <input type="hidden" name="type" value="album" />
-      <label htmlFor="nav-search" className="sr-only">
-        Search for an album
-      </label>
-      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
-      <input
-        id="nav-search"
-        type="search"
-        name="q"
-        required
-        placeholder="Search albums…"
-        autoComplete="off"
-        className="h-9 w-56 xl:w-72 rounded-md border border-border-default bg-bg-elevated pl-9 pr-3 text-sm text-text-primary placeholder:text-text-secondary hover:border-border-strong focus:border-accent-gold focus:outline-none focus:ring-1 focus:ring-accent-gold transition-colors"
-      />
-    </form>
   );
 }
 

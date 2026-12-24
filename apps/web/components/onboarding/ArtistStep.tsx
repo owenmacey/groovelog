@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import { Check, Search } from "lucide-react";
 import { trpc } from "@/lib/trpc";
+import { useDebounced } from "@/lib/use-debounced";
 import { cn } from "@/lib/utils";
 import { StepFooter } from "./StepFooter";
 import type { ArtistTile } from "@/lib/onboarding";
@@ -11,15 +12,6 @@ import type { ArtistTile } from "@/lib/onboarding";
 export type PickedArtist = { spotifyId: string; name: string; imageUrl: string | null };
 
 const MAX_ARTISTS = 30;
-
-function useDebounced<T>(value: T, ms: number): T {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return v;
-}
 
 export function ArtistStep({
   popular,

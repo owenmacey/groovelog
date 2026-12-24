@@ -1,266 +1,271 @@
 "use client";
 
 import Link from "next/link";
+import { keepPreviousData } from "@tanstack/react-query";
 import { AlbumCard } from "@/components/catalog/AlbumCard";
-import { TrackRow } from "@/components/catalog/TrackRow";
+import { ArtistTile } from "@/components/catalog/ArtistTile";
 import { Button } from "@/components/ui/Button";
-import { UserAvatar } from "@/components/social/UserAvatar";
-import { DayOneBadge } from "@/components/social/DayOneBadge";
-import { FollowButton } from "@/components/social/FollowButton";
 import { trpc } from "@/lib/trpc";
-import type { Artist } from "@groovelog/db";
+import { looksLikeArtist } from "@/lib/looks-like-artist";
+import { cn } from "@/lib/utils";
+import { PersonRow } from "./PersonRow";
 
-interface SearchResultsProps {
-  query: string;
-  type: "album" | "track" | "artist" | "people";
-}
+export const SEARCH_TYPES = [
+  { value: "all", label: "All" },
+  { value: "album", label: "Albums" },
+  { value: "artist", label: "Artists" },
+  { value: "track", label: "Songs" },
+  { value: "people", label: "People" },
+] as const;
+export type SearchType = (typeof SEARCH_TYPES)[number]["value"];
 
-export function SearchResults({ query, type }: SearchResultsProps) {
-  if (type === "people") {
-    return <PeopleResults query={query} />;
-  }
+export function SearchResults({ query, type, onType }: { query: string; type: SearchType; onType: (type: SearchType) => void }) {
+  if (type === "all") return <Everything query={query} onType={onType} />;
+  if (type === "people") return <PeopleResults query={query} />;
   return <CatalogResults query={query} type={type} />;
 }
 
-// ─── Catalog (Spotify) results ────────────────────────────────────────────────
+const albumGrid = "grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 lg:gap-x-5";
+const artistGrid = "grid grid-cols-3 gap-x-3 gap-y-6 sm:grid-cols-4 lg:grid-cols-6 lg:gap-x-4";
 
-function CatalogResults({
-  query,
-  type,
-}: {
-  query: string;
-  type: "album" | "track" | "artist";
-}) {
-  const { data, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage } =
-    trpc.catalog.search.useInfiniteQuery(
-      { query, type },
-      { getNextPageParam: (page) => page.nextCursor }
-    );
+// ─── Everything at once ───────────────────────────────────────────────────────
 
-  if (isLoading) {
-    return <Searching />;
-  }
+function Everything({ query, onType }: { query: string; onType: (type: SearchType) => void }) {
+  const { data, isLoading, isError, isPlaceholderData } = trpc.catalog.searchAll.useQuery(
+    { query },
+    // The last results stay up, dimmed, until the next ones arrive: no flash on every letter.
+    { placeholderData: keepPreviousData, staleTime: 5 * 60_000, retry: false }
+  );
+  const people = trpc.user.search.useQuery({ query }, { placeholderData: keepPreviousData });
 
-  const total = data?.pages[0]?.total ?? 0;
+  if (isLoading) return <Loading />;
+  const members = people.data?.users.slice(0, 3) ?? [];
+  if (isError && members.length === 0) return <Message title="Search isn’t working right now." body="Try again in a minute." />;
 
-  if (type === "album") {
-    const albums = data?.pages.flatMap((p) => p.albums) ?? [];
-    if (albums.length === 0) return <EmptyState message="No albums found" />;
-    return (
-      <div className="space-y-4">
-        <ResultCount loaded={albums.length} total={total} label="albums" />
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-          {albums.map(({ album, artist, avgRating, ratingCount, userRating }) => (
-            <AlbumCard
-              key={album.id}
-              album={album}
-              artist={artist}
-              avgRating={avgRating}
-              ratingCount={ratingCount}
-              userRating={userRating}
-            />
-          ))}
-        </div>
-        <LoadMore
-          hasMore={!!hasNextPage}
-          loading={isFetchingNextPage}
-          onLoad={() => void fetchNextPage()}
-        />
-      </div>
-    );
-  }
+  const { albums = [], artists = [], tracks = [] } = data ?? {};
+  if (albums.length + artists.length + tracks.length + members.length === 0) return <Nothing query={query} limited={data?.limited} />;
 
-  if (type === "track") {
-    const tracks = data?.pages.flatMap((p) => p.tracks) ?? [];
-    if (tracks.length === 0) return <EmptyState message="No tracks found" />;
-    return (
-      <div className="space-y-4">
-        <ResultCount loaded={tracks.length} total={total} label="tracks" />
-        <div className="space-y-1">
-          {tracks.map(({ track, album, artist, avgRating, userRating }) => (
-            <TrackRow
-              key={track.id}
-              track={track}
-              album={album}
-              artist={artist}
-              avgRating={avgRating}
-              userRating={userRating}
-            />
-          ))}
-        </div>
-        <LoadMore
-          hasMore={!!hasNextPage}
-          loading={isFetchingNextPage}
-          onLoad={() => void fetchNextPage()}
-        />
-      </div>
-    );
-  }
+  const artistFirst = looksLikeArtist(query, albums, artists);
+  const exactMember = members.some((m) => m.username.toLowerCase() === query.toLowerCase().replace(/^@/, ""));
 
-  if (type === "artist") {
-    const artists = data?.pages.flatMap((p) => p.artists) ?? [];
-    if (artists.length === 0) return <EmptyState message="No artists found" />;
-    return (
-      <div className="space-y-4">
-        <ResultCount loaded={artists.length} total={total} label="artists" />
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-          {artists.map((artist) => (
-            <ArtistCard key={artist.id} artist={artist} />
-          ))}
-        </div>
-        <LoadMore
-          hasMore={!!hasNextPage}
-          loading={isFetchingNextPage}
-          onLoad={() => void fetchNextPage()}
-        />
-      </div>
-    );
-  }
+  const albumSection = albums.length > 0 && (
+    <Section key="albums" title="Albums" onMore={() => onType("album")} more="More albums">
+      <ul className={albumGrid}>
+        {albums.map((a) => (
+          <li key={a.album.spotifyId} className="min-w-0">
+            <AlbumCard {...a} />
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+  const artistSection = artists.length > 0 && (
+    <Section key="artists" title="Artists" onMore={() => onType("artist")} more="More artists">
+      <ul className={artistGrid}>
+        {artists.slice(0, 6).map((a, i) => (
+          <li key={a.spotifyId} className={cn("min-w-0", i >= 3 && "hidden sm:block", i >= 4 && "sm:hidden lg:block")}>
+            <ArtistTile artist={a} />
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
 
-  return null;
+  return (
+    <div aria-busy={isPlaceholderData} className={cn("space-y-14 transition-opacity", isPlaceholderData && "opacity-50")}>
+      {data?.limited && <Limited />}
+      {exactMember && <PeopleSection members={members} onMore={() => onType("people")} />}
+      {artistFirst ? [artistSection, albumSection] : [albumSection, artistSection]}
+      {tracks.length > 0 && (
+        <Section title="Songs" onMore={() => onType("track")} more="More songs">
+          <ul className="divide-y divide-border-default border-y border-border-default lg:columns-2 lg:gap-x-10 lg:divide-y-0 lg:border-y-0">
+            {tracks.slice(0, 6).map((t) => (
+              <SongRow key={t.spotifyId} song={t} />
+            ))}
+          </ul>
+        </Section>
+      )}
+      {members.length > 0 && !exactMember && <PeopleSection members={members} onMore={() => onType("people")} />}
+    </div>
+  );
 }
 
-// ─── People results ───────────────────────────────────────────────────────────
+function PeopleSection({ members, onMore }: { members: React.ComponentProps<typeof PersonRow>["person"][]; onMore: () => void }) {
+  return (
+    <Section title="People" onMore={onMore} more="More people">
+      <ul className="max-w-3xl divide-y divide-border-default border-y border-border-default">
+        {members.map((m) => (
+          <PersonRow key={m.id} person={m} />
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+function Section({ title, more, onMore, children }: { title: string; more: string; onMore: () => void; children: React.ReactNode }) {
+  return (
+    <section>
+      <div className="mb-4 flex items-baseline justify-between gap-4">
+        <h2 className="font-display text-2xl font-bold tracking-[-0.02em]">{title}</h2>
+        <button
+          type="button"
+          onClick={() => {
+            onMore();
+            window.scrollTo({ top: 0 });
+          }}
+          className="text-sm font-semibold text-text-primary underline decoration-border-strong underline-offset-4 hover:decoration-text-primary"
+        >
+          {more}
+        </button>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function SongRow({ song }: { song: { spotifyId: string; title: string; artist: string; albumTitle: string; coverUrl: string | null } }) {
+  return (
+    <li className="break-inside-avoid lg:border-b lg:border-border-default">
+      <Link href={`/track/${song.spotifyId}`} prefetch={false} className="group flex items-center gap-3.5 py-2.5">
+        <span className="h-12 w-12 shrink-0 bg-bg-elevated">
+          {song.coverUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={song.coverUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+          )}
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate text-[15px] font-semibold leading-snug text-text-primary underline-offset-4 group-hover:underline">
+            {song.title}
+          </span>
+          <span className="block truncate text-sm text-text-secondary">
+            {song.artist}, from {song.albumTitle}
+          </span>
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+// ─── One kind at a time ───────────────────────────────────────────────────────
+
+function CatalogResults({ query, type }: { query: string; type: "album" | "artist" | "track" }) {
+  const search = trpc.catalog.search.useInfiniteQuery(
+    { query, type },
+    { getNextPageParam: (page) => page.nextCursor, placeholderData: keepPreviousData, retry: false }
+  );
+  if (search.isLoading) return <Loading />;
+  if (search.isError && !search.data) return <Message title="Search isn’t working right now." body="Try again in a minute." />;
+
+  const pages = search.data?.pages ?? [];
+  // Spotify sometimes repeats a result on the next page.
+  const once = <T,>(items: T[], id: (item: T) => string) => Array.from(new Map(items.map((i) => [id(i), i])).values());
+  const albums = once(pages.flatMap((p) => p.albums), (a) => a.album.spotifyId);
+  const artists = once(pages.flatMap((p) => p.artists), (a) => a.spotifyId);
+  const tracks = once(pages.flatMap((p) => p.tracks), (t) => t.spotifyId);
+  const limited = pages.some((p) => p.limited);
+  if (albums.length + artists.length + tracks.length === 0) return <Nothing query={query} limited={limited} />;
+
+  return (
+    <div aria-busy={search.isPlaceholderData} className={cn("transition-opacity", search.isPlaceholderData && "opacity-50")}>
+      {limited && <Limited className="mb-6" />}
+      {type === "album" && (
+        <ul className={albumGrid}>
+          {albums.map((a) => (
+            <li key={a.album.spotifyId} className="min-w-0">
+              <AlbumCard {...a} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {type === "artist" && (
+        <ul className={artistGrid}>
+          {artists.map((a) => (
+            <li key={a.spotifyId} className="min-w-0">
+              <ArtistTile artist={a} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {type === "track" && (
+        <ul className="max-w-3xl divide-y divide-border-default border-y border-border-default">
+          {tracks.map((t) => (
+            <SongRow key={t.spotifyId} song={t} />
+          ))}
+        </ul>
+      )}
+      <More show={search.hasNextPage} loading={search.isFetchingNextPage} onClick={() => void search.fetchNextPage()} />
+    </div>
+  );
+}
 
 function PeopleResults({ query }: { query: string }) {
-  const { data, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage } =
-    trpc.user.search.useInfiniteQuery(
-      { query },
-      { getNextPageParam: (page) => page.nextCursor }
-    );
-
-  if (isLoading) {
-    return <Searching />;
-  }
-
-  const people = data?.pages.flatMap((p) => p.users) ?? [];
-
-  if (people.length === 0) {
-    return <EmptyState message="No users found for this search" />;
-  }
+  const search = trpc.user.search.useInfiniteQuery(
+    { query },
+    { getNextPageParam: (page) => page.nextCursor, placeholderData: keepPreviousData }
+  );
+  if (search.isLoading) return <Loading />;
+  const people = search.data?.pages.flatMap((p) => p.users) ?? [];
+  if (people.length === 0) return <Message title={`No members called “${query}”.`} body="Check the spelling, or try part of their name." />;
 
   return (
-    <div className="space-y-4">
-      <div className="divide-y divide-border-default rounded-lg border border-border-default overflow-hidden">
-        {people.map((user) => (
-          <div
-            key={user.id}
-            className="flex items-center gap-3 px-4 py-3 bg-bg-surface hover:bg-bg-elevated transition-colors"
-          >
-            <Link href={`/user/${user.username}`} className="flex-shrink-0">
-              <UserAvatar user={user} size="sm" />
-            </Link>
-            <Link
-              href={`/user/${user.username}`}
-              className="flex-1 min-w-0 hover:opacity-80 transition-opacity"
-            >
-              <p className="text-sm font-medium text-text-primary truncate flex items-center gap-1.5">
-                {user.displayName}
-                {user.isDayOne && <DayOneBadge />}
-              </p>
-              <p className="text-xs text-text-tertiary truncate">
-                @{user.username}
-              </p>
-            </Link>
-            <FollowButton
-              userId={user.id}
-              username={user.username}
-              isFollowing={user.isFollowing}
-            />
-          </div>
+    <>
+      <ul className="max-w-3xl divide-y divide-border-default border-y border-border-default">
+        {people.map((p) => (
+          <PersonRow key={p.id} person={p} />
         ))}
-      </div>
-      <LoadMore
-        hasMore={!!hasNextPage}
-        loading={isFetchingNextPage}
-        onLoad={() => void fetchNextPage()}
-      />
-    </div>
+      </ul>
+      <More show={search.hasNextPage} loading={search.isFetchingNextPage} onClick={() => void search.fetchNextPage()} />
+    </>
   );
 }
 
-// ─── Shared helpers ───────────────────────────────────────────────────────────
+// ─── Shared ───────────────────────────────────────────────────────────────────
 
-function ResultCount({
-  loaded,
-  total,
-  label,
-}: {
-  loaded: number;
-  total: number;
-  label: string;
-}) {
-  if (total === 0) return null;
+function More({ show, loading, onClick }: { show: boolean; loading: boolean; onClick: () => void }) {
+  if (!show) return null;
   return (
-    <p className="text-sm text-text-tertiary">
-      Showing{" "}
-      <span className="font-mono font-medium text-text-primary tabular-nums">
-        {loaded}
-      </span>{" "}
-      of{" "}
-      <span className="font-mono font-medium text-text-primary tabular-nums">
-        {total.toLocaleString()}
-      </span>{" "}
-      {label}
-    </p>
+    <Button variant="secondary" className="mt-8 h-10 rounded-sm font-semibold" loading={loading} onClick={onClick}>
+      Show more
+    </Button>
   );
 }
 
-function LoadMore({
-  hasMore,
-  loading,
-  onLoad,
-}: {
-  hasMore: boolean;
-  loading: boolean;
-  onLoad: () => void;
-}) {
-  if (!hasMore) return null;
+function Loading() {
   return (
-    <div className="flex justify-center pt-2">
-      <Button variant="secondary" size="sm" loading={loading} onClick={onLoad}>
-        Load more
-      </Button>
-    </div>
-  );
-}
-
-function ArtistCard({ artist }: { artist: Artist }) {
-  return (
-    <Link
-      href={`/artist/${artist.spotifyId}`}
-      className="flex flex-col items-center gap-2 p-4 rounded-lg bg-bg-surface border border-border-default hover:border-border-strong transition-colors group"
-    >
-      {artist.imageUrl ? (
-        <img
-          src={artist.imageUrl}
-          alt={artist.name}
-          className="h-20 w-20 rounded-full object-cover"
-        />
-      ) : (
-        <div className="h-20 w-20 rounded-full bg-bg-elevated border border-border-default flex items-center justify-center text-2xl text-text-tertiary font-display">
-          {artist.name.charAt(0)}
+    <div role="status" aria-label="Searching" className={albumGrid}>
+      {Array.from({ length: 10 }, (_, i) => (
+        <div key={i}>
+          <div className="skeleton aspect-square rounded-none" />
+          <div className="skeleton mt-3 h-4 w-3/4 rounded-sm" />
         </div>
-      )}
-      <p className="text-sm font-medium text-text-primary text-center truncate w-full group-hover:text-accent-gold transition-colors">
-        {artist.name}
-      </p>
-    </Link>
-  );
-}
-
-function Searching() {
-  return (
-    <div className="py-8 text-center text-text-tertiary text-sm">
-      Searching…
+      ))}
     </div>
   );
 }
 
-function EmptyState({ message }: { message: string }) {
+/** Spotify can't be asked right now, so only albums we already know about were searched. */
+const Limited = ({ className }: { className?: string }) => (
+  <p className={cn("text-sm text-text-secondary", className)} role="status">
+    Spotify isn’t answering right now, so these results may be missing some music.
+  </p>
+);
+
+const Nothing = ({ query, limited = false }: { query: string; limited?: boolean | undefined }) => (
+  <Message
+    title={`Nothing found for “${query}”.`}
+    body={
+      limited
+        ? "Spotify isn’t answering right now, so only some albums can be found. Try again later, or clear the search to pick from the covers."
+        : "Check the spelling, or clear the search to pick from the covers."
+    }
+  />
+);
+
+function Message({ title, body }: { title: string; body: string }) {
   return (
-    <div className="py-16 text-center text-text-tertiary text-sm">
-      {message}
+    <div className="py-10">
+      <p className="break-words font-display text-2xl font-bold tracking-[-0.02em]">{title}</p>
+      <p className="mt-2 text-text-secondary">{body}</p>
     </div>
   );
 }

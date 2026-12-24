@@ -5,11 +5,13 @@ import { BackButton } from "@/components/layout/BackButton";
 import { PageShell } from "@/components/layout/PageShell";
 import { Button } from "@/components/ui/Button";
 import { trpc } from "@/lib/trpc";
+import { usePageTitle } from "@/lib/use-page-title";
 import { formatCount } from "@/lib/utils";
 import { ArtistSkeleton, CoverGridSkeleton } from "./ArtistSkeleton";
 
 export function ArtistContent({ spotifyId }: { spotifyId: string }) {
   const { data, isLoading, error } = trpc.catalog.getArtist.useQuery({ spotifyId });
+  usePageTitle(data?.artist.name);
 
   if (isLoading) {
     return (

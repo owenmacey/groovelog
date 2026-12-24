@@ -1,9 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
-import { Check } from "lucide-react";
+import { WallCover, wallCoverClass } from "@/components/catalog/WallCover";
 import { trpc } from "@/lib/trpc";
 import { AlbumSheet } from "./AlbumSheet";
 import type { WallAlbum } from "./types";
@@ -173,30 +172,9 @@ function WallCoverButton({
       type="button"
       onClick={onOpen}
       aria-label={`${album.title} by ${album.artist}${logged ? ", in your log" : ""}`}
-      className="group relative block aspect-square w-full overflow-hidden bg-bg-surface focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-gold"
+      className={wallCoverClass}
     >
-      <Image
-        src={album.coverUrl}
-        alt=""
-        fill
-        sizes="(min-width: 1024px) 12.5vw, (min-width: 640px) 20vw, 33vw"
-        priority={priority}
-        className={`object-cover transition-[filter,transform] duration-500 ease-out group-hover:scale-[1.03] group-hover:brightness-110 ${logged ? "brightness-[0.45]" : ""}`}
-      />
-      {logged && (
-        <span className="absolute inset-0 flex items-center justify-center">
-          <span className="inline-flex items-center gap-1.5 rounded-sm bg-[rgba(13,12,10,0.90)] px-2.5 py-1 text-xs font-semibold text-accent-gold">
-            <Check className="h-3.5 w-3.5" aria-hidden />
-            In your log
-          </span>
-        </span>
-      )}
-      <span className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-full bg-[rgba(13,12,10,0.90)] px-2.5 py-2 text-left transition-transform duration-300 ease-out group-hover:translate-y-0 group-focus-visible:translate-y-0">
-        <span className="block truncate text-[13px] font-semibold leading-tight text-text-primary">{album.title}</span>
-        <span className="block truncate text-xs leading-tight text-text-secondary">
-          {album.artist}
-        </span>
-      </span>
+      <WallCover album={album} logged={logged} eager={priority} />
     </button>
   );
 }
