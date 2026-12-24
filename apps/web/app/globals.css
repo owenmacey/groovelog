@@ -124,6 +124,8 @@
 
 html {
   font-size: 15px;
+  /* Keeps the scrollbar's space on short pages too, so the navbar doesn't shift between pages. */
+  scrollbar-gutter: stable;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import Image from "next/image";
 import { Search, Menu, X, Rss, Users, PenLine, UserPlus, LayoutGrid } from "lucide-react";
+import { redesignFonts } from "@/lib/fonts";
 import { trpc } from "@/lib/trpc";
 import { UserAvatar } from "@/components/social/UserAvatar";
 import { Button } from "@/components/ui/Button";
@@ -15,8 +15,6 @@ import { toast } from "sonner";
 export function Navbar() {
   const { data: user } = trpc.auth.me.useQuery();
   const [menuOpen, setMenuOpen] = useState(false);
-  // The browse page has its own big search box, so the navbar one steps aside there.
-  const showSearch = usePathname() !== "/search";
 
   const logoutMutation = trpc.auth.logout.useMutation({
     onSuccess: async () => {
@@ -30,7 +28,8 @@ export function Navbar() {
   const closeMenu = () => setMenuOpen(false);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border-default bg-bg-base">
+    // Sets its own fonts, so it looks the same on pages that are still on the old ones.
+    <header className={`${redesignFonts} landing sticky top-0 z-50 border-b border-border-default bg-bg-base`}>
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="flex h-14 items-center justify-between gap-4">
           {/* Logo */}
@@ -85,16 +84,15 @@ export function Navbar() {
 
           {/* Right side */}
           <div className="flex items-center gap-2">
-            {showSearch && <NavSearch />}
-            {showSearch && (
-              <Link
-                href="/search"
-                aria-label="Search"
-                className="lg:hidden flex items-center justify-center h-8 w-8 rounded-md text-text-secondary hover:text-text-primary hover:bg-bg-elevated transition-colors"
-              >
-                <Search className="h-5 w-5" />
-              </Link>
-            )}
+            {/* On every page, even Browse with its own search box: the bar should never move around. */}
+            <NavSearch />
+            <Link
+              href="/search"
+              aria-label="Search"
+              className="lg:hidden flex items-center justify-center h-8 w-8 rounded-md text-text-secondary hover:text-text-primary hover:bg-bg-elevated transition-colors"
+            >
+              <Search className="h-5 w-5" />
+            </Link>
             {user ? (
               <>
                 <Link href={`/user/${user.username}`} className="flex-shrink-0" onClick={closeMenu}>
