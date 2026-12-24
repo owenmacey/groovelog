@@ -150,7 +150,7 @@ export default async function LandingPage() {
 
       {/* Hero: the wall of covers is the backdrop; the copy sits in front of it. */}
       <section className="relative isolate overflow-hidden" style={{ minHeight: "calc(100svh - 3.5rem)" }}>
-        <CoverWall covers={wall} />
+        <CoverWall covers={wall} moving />
         <div className="landing-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
         <div
           className="pointer-events-none relative z-10 mx-auto flex max-w-7xl flex-col justify-end px-4 sm:px-6 pb-16 sm:pb-[18vh] lg:pb-[24vh] pt-[52vw] sm:pt-40"

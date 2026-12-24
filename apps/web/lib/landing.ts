@@ -143,7 +143,9 @@ export async function getSpotifyToken(): Promise<string | null> {
       "Content-Type": "application/x-www-form-urlencoded",
     },
     body: "grant_type=client_credentials",
-    cache: "no-store",
+    // Not "no-store": that throws Dynamic Server Usage on statically built pages like the
+    // homepage. Spotify tokens last an hour, so reuse one for 50 minutes.
+    next: { revalidate: 3000 },
   });
   if (!res.ok) return null;
   return ((await res.json()) as { access_token: string }).access_token;
@@ -157,7 +159,7 @@ const getTryAlbum = unstable_cache(
     if (!token) return null;
     const res = await fetch(`https://api.spotify.com/v1/albums/${TRY_ALBUM_ID}`, {
       headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
+      next: { revalidate: 60 * 60 * 24 },
     });
     if (!res.ok) return null;
     const a = (await res.json()) as {
