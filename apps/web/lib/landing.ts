@@ -63,18 +63,51 @@ export type LandingData = {
   reviews: ReviewCard[];
 };
 
-// Hand-picked albums used to fill the cover wall while the community is small.
-const CURATED_ALBUM_IDS = [
-  "3mH6qwIy9crq0I9YQbOuDf", "5vkqYmiPBYLaalcmjujWxK", "6GjwtEZcfenmOf6l18N7T7", "7ycBtnsMtyVbbwTfJwRjSP",
-  "6Pp6qGEywDdofgFC1oFbSH", "64xtjfsPHNHch0CZ7fPTjS", "07w0rG5TETcyihsEIZR3qG", "0Cuqhgy8vm96JEkBY3polk",
-  "19bQiwEKhXUBJWY6oV3KZk", "3GH4IiI6jQAIvnHVdb5FB6", "5zi7WsKlIiUXv09tbGLKsE", "0fO1KemWL2uCCQmM22iKlj",
-  "392p3shh2jkxUxY2VHvlH8", "79dL7FLiJFOO0EoehUHQBv", "1BZoqf8Zje5nGdwZhOjAtD", "5vBpIxm8ws6pWyVmTWiGE1",
-  "4sW8Eql2e2kdRP1A1R1clG", "2yNaksHgeMQM9Quse463b5", "6ZB8qaR9JNuS0Q0bG1nbcH", "76290XdXVF9rPzGdNRWdCh",
-  "21xp7NdU1ajmO1CX0w2Egd", "2B87zXm9bOWvAJdkJBTpzF", "2lIZef4lzdvZkiiCzvPKj7", "5G5UwqPsxDKpxJLX4xsyuh",
-  "49MNmJhZQewjt06rpwp6QR", "3kEtdS2pH6hKcMU9Wioob1", "1vz94WpXDVYIEGja8cjFNa", "2CNEkSE8TADXRT2AzcEt1b",
-  "1p12OAWwudgMqfMzjMvl2a", "53eHm1f3sFiSzWMaKOl98Z", "3Q0zkOZEOC855ErOOJ1AdO", "4m2880jivSbbyEGAKfITCa",
-  "0qWcLfCZ8wtcoOdX14oGNI", "79ONNoS4M9tfIA1mYLBYVX", "5XpEKORZ4y6OrCZSKsi46A", "7yQtjAjhtNi76KRu05XWFS",
-  "5lEphbceIgaK1XxWeSrC9E", "20r762YmB5HeofjMCiPMLv", "0BwWUstDMUbgq2NYONRqlu", "3AQgdwMNCiN7awXch5fAaG",
+// Hand-picked albums that fill the cover wall behind the albums members have logged.
+// Stored rather than fetched: album covers don't change, and a slow or failed Spotify
+// call on the server used to leave the wall half empty (and cached that way for a day).
+// To change the list, resolve new Spotify album IDs to title/artist/cover the same way.
+const CURATED_COVERS: WallCover[] = [
+  { key: "sp-3mH6qwIy9crq0I9YQbOuDf", title: "Blonde", artist: "Frank Ocean", coverUrl: "https://i.scdn.co/image/ab67616d00001e02c5649add07ed3720be9d5526" },
+  { key: "sp-5vkqYmiPBYLaalcmjujWxK", title: "In Rainbows", artist: "Radiohead", coverUrl: "https://i.scdn.co/image/ab67616d00001e02de3c04b5fc750b68899b20a9" },
+  { key: "sp-6GjwtEZcfenmOf6l18N7T7", title: "Kid A", artist: "Radiohead", coverUrl: "https://i.scdn.co/image/ab67616d00001e026c7112082b63beefffe40151" },
+  { key: "sp-7ycBtnsMtyVbbwTfJwRjSP", title: "To Pimp A Butterfly", artist: "Kendrick Lamar", coverUrl: "https://i.scdn.co/image/ab67616d00001e02cdb645498cd3d8a2db4d05e1" },
+  { key: "sp-6Pp6qGEywDdofgFC1oFbSH", title: "Punisher", artist: "Phoebe Bridgers", coverUrl: "https://i.scdn.co/image/ab67616d00001e02a91b75c9ef65ed8d760ff600" },
+  { key: "sp-64xtjfsPHNHch0CZ7fPTjS", title: "Carrie & Lowell", artist: "Sufjan Stevens", coverUrl: "https://i.scdn.co/image/ab67616d00001e02820e2ac14772ae3162c6d479" },
+  { key: "sp-07w0rG5TETcyihsEIZR3qG", title: "SOS", artist: "SZA", coverUrl: "https://i.scdn.co/image/ab67616d00001e02bc18bdade69ec5ef0bb25b17" },
+  { key: "sp-0Cuqhgy8vm96JEkBY3polk", title: "Titanic Rising", artist: "Weyes Blood", coverUrl: "https://i.scdn.co/image/ab67616d00001e020c64e752dec4c08362cc4a88" },
+  { key: "sp-19bQiwEKhXUBJWY6oV3KZk", title: "Madvillainy", artist: "Madvillain", coverUrl: "https://i.scdn.co/image/ab67616d00001e023e3bb917af94bd82074c5d47" },
+  { key: "sp-3GH4IiI6jQAIvnHVdb5FB6", title: "Loveless", artist: "my bloody valentine", coverUrl: "https://i.scdn.co/image/ab67616d00001e0245d60424109af911a1a2b1ef" },
+  { key: "sp-5zi7WsKlIiUXv09tbGLKsE", title: "IGOR", artist: "Tyler, The Creator", coverUrl: "https://i.scdn.co/image/ab67616d00001e0230a635de2bb0caa4e26f6abb" },
+  { key: "sp-0fO1KemWL2uCCQmM22iKlj", title: "Fetch The Bolt Cutters", artist: "Fiona Apple", coverUrl: "https://i.scdn.co/image/ab67616d00001e0258e51e35730fcfd6e4aeef51" },
+  { key: "sp-392p3shh2jkxUxY2VHvlH8", title: "channel ORANGE", artist: "Frank Ocean", coverUrl: "https://i.scdn.co/image/ab67616d00001e027aede4855f6d0d738012e2e5" },
+  { key: "sp-79dL7FLiJFOO0EoehUHQBv", title: "Currents", artist: "Tame Impala", coverUrl: "https://i.scdn.co/image/ab67616d00001e029e1cfc756886ac782e363d79" },
+  { key: "sp-1BZoqf8Zje5nGdwZhOjAtD", title: "The Miseducation of Lauryn Hill", artist: "Ms. Lauryn Hill", coverUrl: "https://i.scdn.co/image/ab67616d00001e02e08b1250db5f75643f1508c9" },
+  { key: "sp-5vBpIxm8ws6pWyVmTWiGE1", title: "Vespertine", artist: "Björk", coverUrl: "https://i.scdn.co/image/ab67616d00001e020f11c9a8ad1171690a975a26" },
+  { key: "sp-4sW8Eql2e2kdRP1A1R1clG", title: "Turn On The Bright Lights", artist: "Interpol", coverUrl: "https://i.scdn.co/image/ab67616d00001e0214f8df9fb9c2d3056a994390" },
+  { key: "sp-2yNaksHgeMQM9Quse463b5", title: "Is This It", artist: "The Strokes", coverUrl: "https://i.scdn.co/image/ab67616d00001e02a388a3f20d1bf2123249cc79" },
+  { key: "sp-6ZB8qaR9JNuS0Q0bG1nbcH", title: "Funeral", artist: "Arcade Fire", coverUrl: "https://i.scdn.co/image/ab67616d00001e027870762a58313ad6f981d664" },
+  { key: "sp-76290XdXVF9rPzGdNRWdCh", title: "Ctrl", artist: "SZA", coverUrl: "https://i.scdn.co/image/ab67616d00001e0206d56b057cce5797538a16d5" },
+  { key: "sp-21xp7NdU1ajmO1CX0w2Egd", title: "Ants From Up There", artist: "Black Country, New Road", coverUrl: "https://i.scdn.co/image/ab67616d00001e020f4b994c518581bf62157c38" },
+  { key: "sp-2B87zXm9bOWvAJdkJBTpzF", title: "Melodrama", artist: "Lorde", coverUrl: "https://i.scdn.co/image/ab67616d00001e02f8553e18a11209d4becd0336" },
+  { key: "sp-2lIZef4lzdvZkiiCzvPKj7", title: "BRAT", artist: "Charli xcx", coverUrl: "https://i.scdn.co/image/ab67616d00001e02f88b43d15fd14e9525338b59" },
+  { key: "sp-5G5UwqPsxDKpxJLX4xsyuh", title: "Hounds Of Love", artist: "Kate Bush", coverUrl: "https://i.scdn.co/image/ab67616d00001e02ad08f4b38efbff0c0da0f252" },
+  { key: "sp-49MNmJhZQewjt06rpwp6QR", title: "Mezzanine", artist: "Massive Attack", coverUrl: "https://i.scdn.co/image/ab67616d00001e022fcb0a3c7a66e516b11cd26e" },
+  { key: "sp-3kEtdS2pH6hKcMU9Wioob1", title: "Illmatic", artist: "Nas", coverUrl: "https://i.scdn.co/image/ab67616d00001e0271d840defb002ed3b180f7cd" },
+  { key: "sp-1vz94WpXDVYIEGja8cjFNa", title: "Blue", artist: "Joni Mitchell", coverUrl: "https://i.scdn.co/image/ab67616d00001e02e79dc1438d650f426b5e99a7" },
+  { key: "sp-2CNEkSE8TADXRT2AzcEt1b", title: "Pet Sounds", artist: "The Beach Boys", coverUrl: "https://i.scdn.co/image/ab67616d00001e0250eb0c521d2d3b2f599bff04" },
+  { key: "sp-1p12OAWwudgMqfMzjMvl2a", title: "The Low End Theory", artist: "A Tribe Called Quest", coverUrl: "https://i.scdn.co/image/ab67616d00001e02f38c6b37a21334e22005b1f7" },
+  { key: "sp-53eHm1f3sFiSzWMaKOl98Z", title: "Souvlaki", artist: "Slowdive", coverUrl: "https://i.scdn.co/image/ab67616d00001e02f6e31941d10e4819d290af41" },
+  { key: "sp-3Q0zkOZEOC855ErOOJ1AdO", title: "Bitches Brew", artist: "Miles Davis", coverUrl: "https://i.scdn.co/image/ab67616d00001e023f29c5269be5a4e9c4611d7a" },
+  { key: "sp-4m2880jivSbbyEGAKfITCa", title: "Random Access Memories", artist: "Daft Punk", coverUrl: "https://i.scdn.co/image/ab67616d00001e029b9b36b0e22870b9f542d937" },
+  { key: "sp-0qWcLfCZ8wtcoOdX14oGNI", title: "Stranger in the Alps", artist: "Phoebe Bridgers", coverUrl: "https://i.scdn.co/image/ab67616d00001e026c26e4a2e4df94a55591c48f" },
+  { key: "sp-79ONNoS4M9tfIA1mYLBYVX", title: "Mr. Morale & The Big Steppers", artist: "Kendrick Lamar", coverUrl: "https://i.scdn.co/image/ab67616d00001e022e02117d76426a08ac7c174f" },
+  { key: "sp-5XpEKORZ4y6OrCZSKsi46A", title: "Norman Fucking Rockwell!", artist: "Lana Del Rey", coverUrl: "https://i.scdn.co/image/ab67616d00001e02879e9318cb9f4e05ee552ac9" },
+  { key: "sp-7yQtjAjhtNi76KRu05XWFS", title: "Grace", artist: "Jeff Buckley", coverUrl: "https://i.scdn.co/image/ab67616d00001e02afc2d1d2c8703a10aeded0af" },
+  { key: "sp-5lEphbceIgaK1XxWeSrC9E", title: "Heaven or Las Vegas", artist: "Cocteau Twins", coverUrl: "https://i.scdn.co/image/ab67616d00001e02fe6211303e796f3d5b7a0e02" },
+  { key: "sp-20r762YmB5HeofjMCiPMLv", title: "My Beautiful Dark Twisted Fantasy", artist: "Kanye West", coverUrl: "https://i.scdn.co/image/ab67616d00001e02d9194aa18fa4c9362b47464f" },
+  { key: "sp-0BwWUstDMUbgq2NYONRqlu", title: "Rumours", artist: "Fleetwood Mac", coverUrl: "https://i.scdn.co/image/ab67616d00001e02e52a59a28efa4773dd2bfe1b" },
+  { key: "sp-3AQgdwMNCiN7awXch5fAaG", title: "Remain in Light", artist: "Talking Heads", coverUrl: "https://i.scdn.co/image/ab67616d00001e02e56fa8c916dc6ce419dcf557" },
 ];
 
 const WALL_SIZE = 48;
@@ -94,34 +127,10 @@ function cleanTitle(title: string): string {
   return title.replace(/\s*[([][^)\]]*(deluxe|edition|remaster|anniversary|version|expanded)[^)\]]*[)\]]/gi, "").trim();
 }
 
-export const getCuratedCovers = unstable_cache(
-  async (): Promise<WallCover[]> => {
-    const access_token = await getSpotifyToken();
-    if (!access_token) return [];
-
-    const out: WallCover[] = [];
-    for (let i = 0; i < CURATED_ALBUM_IDS.length; i += 20) {
-      const ids = CURATED_ALBUM_IDS.slice(i, i + 20).join(",");
-      const res = await fetch(`https://api.spotify.com/v1/albums?ids=${ids}`, {
-        headers: { Authorization: `Bearer ${access_token}` },
-        cache: "no-store",
-      });
-      if (!res.ok) continue;
-      const json = (await res.json()) as {
-        albums: Array<{ id: string; name: string; artists: Array<{ name: string }>; images: Array<{ url: string; width: number | null }> } | null>;
-      };
-      for (const a of json.albums) {
-        if (!a) continue;
-        const img = [...a.images].sort((x, y) => (x.width ?? 0) - (y.width ?? 0)).find((im) => (im.width ?? 0) >= 300) ?? a.images[0];
-        if (!img) continue;
-        out.push({ key: `sp-${a.id}`, title: cleanTitle(a.name), artist: a.artists[0]?.name ?? "", coverUrl: img.url });
-      }
-    }
-    return out;
-  },
-  ["landing-curated-covers-v1"],
-  { revalidate: 60 * 60 * 24 }
-);
+/** The curated covers. Async so callers can treat it like the other loaders. */
+export async function getCuratedCovers(): Promise<WallCover[]> {
+  return CURATED_COVERS;
+}
 
 export async function getSpotifyToken(): Promise<string | null> {
   const id = process.env["SPOTIFY_CLIENT_ID"];
@@ -324,7 +333,7 @@ async function getReviews(excludeUsername: string | null, excludeEntryId: string
 export async function getLandingData(): Promise<LandingData> {
   const [logged, curated, showcase] = await Promise.all([
     withTimeout(getLoggedCovers(), 4000, [] as WallCover[]),
-    withTimeout(getCuratedCovers(), 6000, [] as WallCover[]),
+    getCuratedCovers(),
     withTimeout(getShowcase(), 4000, null),
   ]);
 
@@ -343,6 +352,13 @@ export async function getLandingData(): Promise<LandingData> {
     seen.add(k);
     wall.push(c);
     if (wall.length === WALL_SIZE) break;
+  }
+  // Duplicates between logged and curated can leave it a few short; repeat covers so the
+  // last row is never ragged (48 fills whole rows at 4, 6 and 8 columns).
+  const distinct = wall.length;
+  for (let i = 0; distinct > 0 && wall.length < WALL_SIZE; i++) {
+    const c = wall[i % distinct]!;
+    wall.push({ ...c, key: `${c.key}-again-${i}` });
   }
 
   return { wall, showcase, tryAlbum, diary, reviews };

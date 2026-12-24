@@ -1,6 +1,6 @@
 # Groovelog: agent handbook
 
-Groovelog is "Letterboxd for music". People log albums, give each album an overall rating and rate every track on it, write reviews, and follow other listeners. It is live on Vercel at https://groovelog.vercel.app with a Neon Postgres database. The community is tiny (mostly the owner plus a few people), so **never invent users, reviews, counts or activity** anywhere in the UI or in copy.
+Groovelog is "Letterboxd for music". People log albums, give each album an overall rating and rate every track on it, write reviews, and follow other listeners. It is live at **https://groovelog.live** (hosted on Vercel, project `groovelog-web`) with a Neon Postgres database. `groovelog.vercel.app` is someone else's site; don't use it. The community is tiny (mostly the owner plus a few people), so **never invent users, reviews, counts or activity** anywhere in the UI or in copy.
 
 Read `PRODUCT.md` before any design or copy work. It holds the owner's product brief, brand rules and the first-run flow. This file covers how the code works, how to run it, and the redesign plan.
 
@@ -88,12 +88,12 @@ The full rules are in `PRODUCT.md`. The essentials, plus feedback the owner gave
 
 ## Redesign plan and status
 
-Work happens on branch **`redesign/phase-1-landing`** (pushed; not merged to `main`). Start each later phase on its own branch off it (for example `redesign/phase-2-onboarding`) unless the owner says otherwise.
+Phases 1 and 2 were merged into `main` on 2026-12-24 (fast-forward to `bcf9626`), so they are live. Start each later phase on its own branch off `main` (for example `redesign/phase-3-profile`) unless the owner says otherwise.
 
 ### Phase 1: landing page and public pages (DONE)
 Commits `80a802c` and `166aab9`.
 - **Landing (`app/page.tsx`):**
-  - **Hero:** a full-bleed wall of real album covers (`components/landing/CoverWall.tsx`). Albums people have logged come first, then about 40 curated acclaimed albums from Spotify (`CURATED_ALBUM_IDS` in `lib/landing.ts`). Headline "Rate every album you've ever had an opinion about.", with "Start your log" and "Log in" buttons. The headline sits a little above the vertical middle.
+  - **Hero:** a full-bleed wall of real album covers (`components/landing/CoverWall.tsx`). Albums people have logged come first, then 40 curated acclaimed albums (`CURATED_COVERS` in `lib/landing.ts`, stored title/artist/cover so the wall never depends on a live Spotify call; it used to come back half empty on Vercel). The wall is always exactly 48 tiles, repeating covers if needed. Headline "Rate every album you've ever had an opinion about.", with "Start your log" and "Log in" buttons. The headline sits a little above the vertical middle.
   - **"Rate the album. Then rate every track on it.":** shows the best real published entry (overall rating plus at least 3 track ratings, preferring one with a review), or a local-only "have a go" sheet on Blonde when none exists (`components/landing/EntrySheet.tsx`).
   - **Then:** "A log, not a feed." (that member's 6 latest entries, shown when there are at least 3), "Lately on Groovelog" (up to 3 reviews from other members, shown when there are at least 2), the closing call to action, and a footer crediting Spotify.
 - **Public pages:** profiles, entries, albums, tracks, artists and search are open to logged-out visitors. Album pages show "Log in to log this album" to visitors.
@@ -103,7 +103,7 @@ Commits `80a802c` and `166aab9`.
   - **After login, sign-up or logout:** a full page load (`window.location.assign`), so the session shows without a refresh. New accounts are signed in automatically.
   - **Safety and errors:** `?from=` is validated by `lib/redirect.ts` (same-site paths only). Errors come from `lib/sign-in.ts`; a server failure is no longer shown as "wrong password".
 
-### Phase 2: onboarding, invites and share card (BUILT, committed and pushed on branch `redesign/phase-2-onboarding`; not merged)
+### Phase 2: onboarding, invites and share card (DONE, merged to `main` 2026-12-24)
 The first-run flow from `PRODUCT.md`: **create account → music preferences → wall of albums → click one you've heard and rate it track by track → it becomes your first log entry.**
 - **Route:** `app/welcome/page.tsx` (members only, added to `middleware.ts`). Sign-up now redirects there (`RegisterForm.tsx`). Three steps with a gold progress line in the header and a sticky bottom bar (`StepFooter`) showing picks, Back, Skip and Continue. Components in `components/onboarding/`: `WelcomeFlow` (state for all steps), `ArtistStep`, `GenreStep`, `WallStep`, `AlbumSheet`.
 - **Step 1, artists:** a wall of 48 hand-picked well-known artists (photo plus name; tap to pick, gold frame and check) plus a search box whose results appear as tiles above the wall. Artists picked from search go to the front of the wall. The list is in `apps/web/lib/onboarding.ts`, resolved by **plain-name** Spotify artist search (the `artist:"…"` filter surfaces same-name lookalike profiles with no photo) and cached a day.

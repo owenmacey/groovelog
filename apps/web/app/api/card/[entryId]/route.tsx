@@ -60,9 +60,9 @@ async function toDataUri(url: string): Promise<string | null> {
 
 function siteHost(): string {
   try {
-    return new URL(process.env["NEXT_PUBLIC_APP_URL"] ?? "https://groovelog.vercel.app").host;
+    return new URL(process.env["NEXT_PUBLIC_APP_URL"] ?? "https://groovelog.live").host;
   } catch {
-    return "groovelog.vercel.app";
+    return "groovelog.live";
   }
 }
 

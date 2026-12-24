@@ -12,7 +12,8 @@ function createAuth() {
     baseURL,
     trustedOrigins: [
       baseURL,
-      "https://groovelog.vercel.app",
+      "https://groovelog.live",
+      "https://www.groovelog.live",
       "http://localhost:3000",
     ],
     advanced: {
