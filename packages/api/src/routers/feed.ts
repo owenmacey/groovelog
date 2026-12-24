@@ -3,6 +3,7 @@ import { eq, and, or, desc, lt, inArray, sql } from "drizzle-orm";
 import { feedEvents, follows, entryLikes } from "@groovelog/db";
 import type { DB, EntryPublishedPayload } from "@groovelog/db";
 import { router, publicProcedure, protectedProcedure } from "../trpc";
+import { publicUserColumns } from "../lib/public-user";
 
 const cursorSchema = z.object({
   cursor: z.string().optional(),
@@ -89,7 +90,7 @@ export const feedRouter = router({
         ),
         orderBy: [desc(feedEvents.createdAt)],
         limit: input.limit + 1,
-        with: { actor: true },
+        with: { actor: { columns: publicUserColumns } },
       });
 
       const hasMore = rows.length > input.limit;
@@ -116,7 +117,7 @@ export const feedRouter = router({
         ),
         orderBy: [desc(feedEvents.createdAt)],
         limit: input.limit + 1,
-        with: { actor: true },
+        with: { actor: { columns: publicUserColumns } },
       });
 
       const hasMore = rows.length > input.limit;

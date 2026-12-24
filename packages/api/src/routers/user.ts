@@ -10,6 +10,7 @@ import {
   changeUsernameSchema,
 } from "@groovelog/validators";
 import { router, publicProcedure, protectedProcedure } from "../trpc";
+import { publicUserColumns } from "../lib/public-user";
 import { checkContent } from "../lib/moderation";
 
 export const userRouter = router({
@@ -18,6 +19,7 @@ export const userRouter = router({
     .query(async ({ input, ctx }) => {
       const user = await ctx.db.query.users.findFirst({
         where: ilike(users.username, input.username),
+        columns: publicUserColumns,
       });
       if (!user) throw new TRPCError({ code: "NOT_FOUND" });
 
@@ -151,7 +153,7 @@ export const userRouter = router({
         ),
         orderBy: [desc(follows.createdAt)],
         limit: input.limit + 1,
-        with: { follower: true },
+        with: { follower: { columns: publicUserColumns } },
       });
 
       const hasMore = rows.length > input.limit;
@@ -191,7 +193,7 @@ export const userRouter = router({
         ),
         orderBy: [desc(follows.createdAt)],
         limit: input.limit + 1,
-        with: { following: true },
+        with: { following: { columns: publicUserColumns } },
       });
 
       const hasMore = rows.length > input.limit;

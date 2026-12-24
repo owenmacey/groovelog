@@ -13,7 +13,7 @@ import { cn, formatRating, formatCount } from "@/lib/utils";
 import type { FeedEvent, User, EntryPublishedPayload } from "@groovelog/db";
 
 export type EntryFeedEvent = FeedEvent & {
-  actor: User;
+  actor: Pick<User, "id" | "username" | "displayName" | "avatarUrl" | "isDayOne">;
   likeCount: number;
   isLiked: boolean;
 };
