@@ -25,6 +25,7 @@ pnpm 9 monorepo with Turborepo. Node 20+.
 - `/`: landing page (`page.tsx`, data from `lib/landing.ts`).
 - `(auth)/login`, `(auth)/register`: auth pages with a shared split layout (cover wall + form).
 - `(app)/feed`, `following`, `drafts`, `settings`: members only (see middleware).
+- `(app)/search` is the **Browse** page: a wall of covers until something is typed.
 - `(app)/user/[username]`, `entry/[id]`, `album/[id]`, `track/[id]`, `artist/[id]`, `search`: **public**, readable logged out.
 - `api/auth/[...all]` (Better Auth), `api/trpc/[trpc]`, `api/upload` (Vercel Blob avatars).
 
@@ -41,7 +42,7 @@ pnpm 9 monorepo with Turborepo. Node 20+.
 - Catalog rows (albums, tracks, artists) are cached copies of Spotify data, keyed by `spotifyId`.
 
 ### API (`packages/api/src/routers`)
-`auth` (register, login, logout, me, …), `catalog` (search, getAlbum, getTrack, getArtist, getArtistAlbums, getTrending, all public), `entry` (drafts, rateTrack, publish, getEntry, listUserEntries, like, …), `feed` (getFollowingFeed protected, getGlobalFeed public), `rating`, `user` (getProfile, follow, updateProfile, changeUsername with a 90-day cooldown, search). Registration goes through `auth.register` (tRPC, stores username), then the client signs in through Better Auth's `/api/auth/sign-in/email`.
+`auth` (register, login, logout, me, …), `catalog` (search, getAlbum, getTrack, getArtist, getArtistAlbums, searchAll, getRecentlyLogged, getTrending, all public), `entry` (drafts, rateTrack, publish, getEntry, listUserEntries, like, …), `feed` (`list`, scope following or everyone), `rating`, `user` (getProfile, follow, updateProfile, changeUsername with a 90-day cooldown, search). Registration goes through `auth.register` (tRPC, stores username), then the client signs in through Better Auth's `/api/auth/sign-in/email`.
 
 ---
 
@@ -66,6 +67,9 @@ The local database is **separate from production**. The owner's real account and
 - **Docker on Windows:** Docker Desktop installs per-user to `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin`. Terminals opened before install can't find `docker` until VS Code is fully restarted. Quick fix in a terminal: `$env:Path += ";$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin"`.
 - **If Postgres or Redis is down, things fail confusingly.** Login returns HTTP 500. Redis is created with `maxRetriesPerRequest: null`, so anything that touches it **hangs** instead of erroring. The landing page loader deliberately avoids the Redis-backed Spotify client and uses direct fetch + Next `unstable_cache` with timeouts.
 - **Spotify API limits:** client-credentials works for search, `/albums/{id}` and `/albums?ids=` (batch of 20). `/browse/new-releases` returns **403** for this app, so don't build features on it. Spotify user OAuth is stuck in development mode (5 allow-listed users); extended quota needs a registered organisation with 250k+ MAU. Treat "connect your Spotify" as not available.
+- **Spotify search has a hard rate limit, shared by local dev and the live site.** On 2026-12-24 a burst of local testing got search blocked for about 10 hours, on groovelog.live too (album pages kept working). Never fire off many searches at once, and don't loop over searches in tests; use cached queries. After a 429, `lib/spotify.ts` stores `spotify:blocked:search` (or `:other`) in Redis for the `Retry-After` time and doesn't ask again until then. Search falls back to `lib/local-search.ts` (our catalog plus the hand-picked list) and returns `limited: true`, which the page mentions.
+- **Production build check before pushing:** stop the dev server first (both use `apps/web/.next`), load `.env.local` into the shell, then `pnpm build` in `apps/web` (about 75 seconds). A push to `main` takes about two minutes to go live.
+- **Logged-in screenshots:** sign in with a POST to `/api/auth/sign-in/email`, then set the returned cookies in headless Chrome over raw CDP (Node's built-in `WebSocket` is enough; no puppeteer needed).
 - **Typecheck:** run from `apps/web`: `node node_modules/typescript/bin/tsc --noEmit -p .` (`npx tsc` fails with a module path error here). `pnpm typecheck` runs it across packages via turbo.
 - **Dev server errors like `Cannot read properties of undefined (reading 'call')`** after many edits are a stale webpack cache: stop the server, delete `apps/web/.next`, restart.
 - **Git:** this shell has no git identity configured. Commit with `git -c user.name="Owen Macey" -c user.email="118318904+JustDiggs@users.noreply.github.com" commit …` (the identity on existing commits) rather than changing config. Commit and push only when the owner asks. Never commit `.env*`, `.claude/skills/` or `design.md`.
@@ -89,7 +93,7 @@ The full rules are in `PRODUCT.md`. The essentials, plus feedback the owner gave
 
 ## Redesign plan and status
 
-**Phases 1, 2 and 3 are finished and on `main`** (Phase 3 pushed 2026-12-24 from `redesign/phase-3-profile`; that branch is done, so don't add to it). **Next up is Phase 4.** Start it on a new branch off an up-to-date `main` unless the owner says otherwise. Pushing to `main` deploys to production; the owner has so far asked for each finished change to be pushed to both the branch and `main`.
+**Phases 1, 2 and 3 are finished and on `main`; Phase 4 is built on `redesign/phase-4-catalog`** and waits for the owner's yes before it goes to `main` (check `git log origin/main` to see whether that has happened). **After it: comments on reviews** (see below), then Phase 5. Start each on a new branch off an up-to-date `main`. Pushing to `main` deploys to production, so always ask first.
 
 ### Phase 1: landing page and public pages (DONE)
 Commits `80a802c` and `166aab9`.
@@ -135,8 +139,19 @@ The first-run flow from `PRODUCT.md`: **create account → music preferences →
 - The username form and the followers pop-up still have the old rounded styling (Phase 5).
 - The local demo account has made-up entries (ids `demo_*`) for testing.
 
-### Phase 4: album, track, artist pages, discovery and the feed
-Redesign `album/[id]`, `track/[id]` and `artist/[id]` in the new look: real member ratings and reviews, and honest empty states ("No one has logged this yet. Be the first."), never fake counts. Restyle search and the feed. The search page still has the old styling (old fonts, rounded cards).
+### Phase 4: album, song, artist pages, browse and the feed (BUILT)
+- **Ratings:** averages come from published entries only (`packages/api/src/lib/community.ts`): album scores from `album_entries.overall_rating`, song scores from `ratings` attached to a published entry.
+- **Album page** (`app/(app)/album/[id]`): community rating beside yours, members' ratings and reviews with Like buttons (reviews first, then most liked), tracklist with averages. `/album/<id>?log=1` opens the editor straight away. The editor (`components/entry/EntryEditor.tsx`) saves as you go, one save at a time, and deletes a draft that was opened and left empty. Publishing needs an overall rating.
+- **Song and artist pages:** songs show who rated them and link to the album for rating. Artist pages split albums from singles and EPs.
+- **Browse** (`app/(app)/search`): the owner finds an empty search box makes people go blank, so the page opens on a full-width wall of covers: For you, A bit of everything, Logged by members (12+ albums), and 24 genres, with Shuffle. All choices live in the URL so Back restores them. Typing shows albums, artists, songs and people together from one Spotify request (`catalog.searchAll`).
+- **The hand-picked list** is `packages/validators/src/discover-data.json` (562 albums, 48 artists), read through `@groovelog/validators/discover`. It isn't in the package's main export, so it stays out of pages that don't need it.
+- **Personal walls** (`onboarding.getMyWall` and `getWall`): one search per artist, cached for a month and shared between members, at most 10 new lookups per wall. Genres come from the hand-picked list.
+- **Navbar search** (`components/layout/NavSearch.tsx`): shows eight covers on click and matches while typing, with arrow keys, Enter and Escape.
+- **Feed** (`feed.list`, `components/feed/`): reads entries directly, not `feed_events` (still written, no longer read). Every post has the same frame. The owner disliked mixed cover sizes ("not cohesive") and wants the name, rating and words to lead: phones get a full-width cover, wide screens a 17rem cover beside the text. Three or more albums rated without a review, with no break over six hours, share one post (`FeedGroup`), best first, up to 12 covers. Following leaves out your own entries.
+- **Likes** (`components/entry/LikeButton.tsx`) should be easy to find anywhere a review is shown.
+
+### Comments on reviews (agreed, not started)
+Needs new tables. Members only, a maximum length, no links, a posting limit, and the word filter (`lib/moderation.ts`; ordinary swearing is fine, slurs, threats and harassment are not). Authors can delete their own comments and review owners can delete any on their review. A Report button hides a comment until the owner has checked it on a private page with delete and ban.
 
 ### Phase 5: settings, auth polish and the design system
 Restyle settings and drafts. Make the redesign fonts global and remove the old ones. Write a new `DESIGN.md` from the code (Impeccable `document` command) to replace the outdated root `design.md`.
@@ -148,9 +163,7 @@ Restyle settings and drafts. Make the redesign fonts global and remove the old o
 - The share card and invite flow haven't been checked on the live site yet.
 - Vercel build logs warn that `BLOB_STORE_ID`, `BLOB_WEBHOOK_PUBLIC_KEY`, `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` aren't in `turbo.json` `globalEnv`. Harmless at runtime; add them to silence it.
 - There is no in-app "Delete my account" yet (offered to the owner, not decided; Phase 5 settings is the natural place).
-- **Album pages' community rating is always empty for new ratings:** it reads `ratings` rows with `targetType` album, but logging an album stores its rating in `album_entries.overallRating`. Fix in Phase 4 (album, artist and search averages in `catalog.ts`).
 - **Logged-in visitors on `/` still see "Start your log" and "Log in".** The page is statically regenerated (`revalidate = 600`), so the fix is a small client component that reads `trpc.auth.me` and swaps in something like "Go to your feed". The owner was offered this but hasn't decided.
 - The empty-star colour in `HalfStarRating` has low contrast against the dark background.
-- Logged-out visitors opening the mobile menu still see Feed and People links (which go to login).
 - The landing page's real-entry, log and reviews sections have only been seen with an empty local database. Check them against production data on a Vercel preview of the branch.
 - Git shows LF/CRLF warnings on some files. Harmless.
