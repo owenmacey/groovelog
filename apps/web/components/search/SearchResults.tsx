@@ -19,7 +19,12 @@ export function SearchResults({ query, type }: SearchResultsProps) {
   if (type === "people") {
     return <PeopleResults query={query} />;
   }
-  return <CatalogResults query={query} type={type} />;
+  return (
+    <>
+      <LimitedNote query={query} type={type} />
+      <CatalogResults query={query} type={type} />
+    </>
+  );
 }
 
 // ─── Catalog (Spotify) results ────────────────────────────────────────────────
@@ -118,6 +123,17 @@ function CatalogResults({
   }
 
   return null;
+}
+
+/** Spotify can't be asked right now, so only music we already know about was searched. */
+function LimitedNote({ query, type }: { query: string; type: "album" | "track" | "artist" }) {
+  const { data } = trpc.catalog.search.useInfiniteQuery({ query, type }, { getNextPageParam: (page) => page.nextCursor });
+  if (!data?.pages.some((p) => p.limited)) return null;
+  return (
+    <p role="status" className="mb-4 text-sm text-text-secondary">
+      Spotify isn’t answering right now, so some music may be missing from these results.
+    </p>
+  );
 }
 
 // ─── People results ───────────────────────────────────────────────────────────

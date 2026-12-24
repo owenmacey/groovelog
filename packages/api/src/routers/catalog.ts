@@ -4,6 +4,7 @@ import { eq, and, inArray, desc, gte, sql } from "drizzle-orm";
 import { artists, albums, tracks, ratings } from "@groovelog/db";
 import type { DB } from "@groovelog/db";
 import { router, publicProcedure, protectedProcedure } from "../trpc";
+import { searchLocal } from "../lib/local-search";
 import {
   getSpotifyClient,
   getBestImage,
@@ -169,7 +170,10 @@ export const catalogRouter = router({
     .query(async ({ input, ctx }) => {
       const offset = input.cursor ?? 0;
       const spotify = getSpotifyClient(ctx.redis);
-      const searchResult = await spotify.search(input.query, input.type, offset);
+      const searchResult = await spotify.search(input.query, input.type, offset).catch((err: unknown) => {
+        console.error("[search] Spotify failed, using our own catalog:", err instanceof Error ? err.message : err);
+        return null;
+      });
 
       const albumResults: Array<{
         album: typeof albums.$inferSelect;
@@ -190,6 +194,28 @@ export const catalogRouter = router({
 
       const artistResults: Array<typeof artists.$inferSelect> = [];
       let total = 0;
+
+      if (!searchResult) {
+        // Everything we have comes back at once, so there's never a next page.
+        const local = offset === 0 ? await searchLocal(ctx.db, input.query, input.type) : { albums: [], artists: [], tracks: [] };
+        for (const r of local.albums) {
+          const stats = await getRatingStats(ctx, "album", r.album.id);
+          albumResults.push({ ...r, ...stats, userRating: await getUserRatingForTarget(ctx, "album", r.album.id) });
+        }
+        for (const r of local.tracks) {
+          const stats = await getRatingStats(ctx, "track", r.track.id);
+          trackResults.push({ ...r, ...stats, userRating: await getUserRatingForTarget(ctx, "track", r.track.id) });
+        }
+        artistResults.push(...local.artists);
+        return {
+          albums: albumResults,
+          tracks: trackResults,
+          artists: artistResults,
+          total: albumResults.length + trackResults.length + artistResults.length,
+          nextCursor: undefined,
+          limited: true,
+        };
+      }
 
       if (input.type === "album") {
         total = searchResult.albums?.total ?? 0;
@@ -234,6 +260,7 @@ export const catalogRouter = router({
         artists: artistResults,
         total,
         nextCursor: nextOffset < total ? nextOffset : undefined,
+        limited: false,
       };
     }),
 
