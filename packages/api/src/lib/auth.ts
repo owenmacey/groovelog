@@ -29,6 +29,9 @@ function createAuth() {
     }),
     emailAndPassword: {
       enabled: true,
+      // Accounts are only created by auth.register (tRPC), which checks the robot test and the
+      // terms box. Better Auth's own /sign-up/email would skip both, so it's switched off.
+      disableSignUp: true,
       autoSignIn: false,
       minPasswordLength: 8,
       password: {
@@ -42,6 +45,8 @@ function createAuth() {
         clientId: process.env["SPOTIFY_CLIENT_ID"] ?? "",
         clientSecret: process.env["SPOTIFY_CLIENT_SECRET"] ?? "",
         scope: ["user-read-email", "user-read-private"],
+        // Same reason: no new accounts through Spotify. Existing linked accounts can still sign in.
+        disableSignUp: true,
       },
     },
     databaseHooks: {

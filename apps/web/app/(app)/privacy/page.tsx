@@ -1,0 +1,122 @@
+import type { Metadata } from "next";
+import { Contact, LegalPage, Section } from "@/components/legal/LegalPage";
+
+export const metadata: Metadata = { title: "Privacy Policy" };
+
+export default function PrivacyPage() {
+  return (
+    <LegalPage
+      title="Privacy Policy"
+      intro="What Groovelog collects, what’s public, who else handles it, and what you can ask for. The short version: we keep what’s needed to run your log, we don’t sell it, and there are no ads or trackers."
+    >
+      <Section title="What we collect">
+        <ul>
+          <li>
+            <strong>Your account:</strong> email address, username, display name, and your password, which is only ever stored
+            as a one-way hash (we can’t see it).
+          </li>
+          <li>
+            <strong>Your profile:</strong> a bio and profile picture, if you add them.
+          </li>
+          <li>
+            <strong>What you do on Groovelog:</strong> albums you log, ratings, reviews, drafts, likes, who you follow, and the
+            artists and genres you pick when you sign up (used to suggest albums).
+          </li>
+          <li>
+            <strong>Sign-in details:</strong> a cookie that keeps you logged in, and, with each sign-in session, your IP address
+            and browser type, so sessions can be secured.
+          </li>
+          <li>
+            <strong>The robot check:</strong> when you sign up, Cloudflare Turnstile looks at information about your browser and
+            device to tell people from bots.
+          </li>
+        </ul>
+      </Section>
+
+      <Section title="What’s public">
+        <p>
+          <strong>Public:</strong> your username, display name, profile picture, bio, published entries (ratings, track ratings
+          and reviews), and who you follow and who follows you. Anyone can see these, logged in or not, and search engines may
+          show them.
+        </p>
+        <p>
+          <strong>Private:</strong> your email address, password, drafts, the artists and genres you picked at sign-up, and
+          sign-in details.
+        </p>
+      </Section>
+
+      <Section title="How it’s used">
+        <ul>
+          <li>to run Groovelog: your log, your profile, feeds, and album suggestions;</li>
+          <li>to keep accounts secure and keep out spam and bots;</li>
+          <li>to contact you about your account if we need to.</li>
+        </ul>
+        <p>
+          We don’t sell your information, show ads, or use third-party analytics or advertising trackers. We don’t send
+          marketing email.
+        </p>
+      </Section>
+
+      <Section title="Who else handles it">
+        <p>Groovelog runs on a few services that process data on its behalf:</p>
+        <ul>
+          <li><strong>Vercel</strong> hosts the site and stores profile pictures.</li>
+          <li><strong>Neon</strong> hosts the database.</li>
+          <li>A <strong>Redis</strong> caching service keeps short-lived copies of music data and album suggestions.</li>
+          <li><strong>Cloudflare</strong> runs the robot check at sign-up.</li>
+          <li>
+            <strong>Spotify</strong> supplies album, track and artist information. We ask Spotify for music data; we don’t send it
+            your personal information.
+          </li>
+        </ul>
+        <p>These services may store data in the United States or other countries.</p>
+      </Section>
+
+      <Section title="Cookies">
+        <p>
+          Groovelog sets one cookie of its own: the sign-in cookie that keeps you logged in. Cloudflare may set its own cookie
+          during the robot check. There are no advertising or analytics cookies.
+        </p>
+      </Section>
+
+      <Section title="How long it’s kept">
+        <p>
+          Your information is kept for as long as you have an account. Sign-in sessions expire on their own. If you ask for your
+          account to be deleted, your account and everything you’ve posted are deleted, apart from anything we have to keep by law.
+        </p>
+      </Section>
+
+      <Section title="What you can ask for">
+        <p>
+          You can change your profile in Settings at any time. You can also ask for a copy of your information, for something to
+          be corrected, or for your account to be deleted, by emailing <Contact />. Depending on where you live, you may have
+          further rights under privacy law; ask and we’ll help.
+        </p>
+      </Section>
+
+      <Section title="Children">
+        <p>
+          Groovelog isn’t for anyone under 13. If you believe a child under 13 has made an account, email <Contact /> and it will be
+          removed.
+        </p>
+      </Section>
+
+      <Section title="Security">
+        <p>
+          Passwords are hashed, the site only works over an encrypted connection, and access to the database is restricted. No
+          system is perfectly secure, so use a password you don’t use anywhere else.
+        </p>
+      </Section>
+
+      <Section title="Changes">
+        <p>If this policy changes, the date at the top changes too. Big changes will be pointed out on the site.</p>
+      </Section>
+
+      <Section title="Questions">
+        <p>
+          Email <Contact />.
+        </p>
+      </Section>
+    </LegalPage>
+  );
+}

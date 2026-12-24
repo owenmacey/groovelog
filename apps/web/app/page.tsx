@@ -222,6 +222,8 @@ export default async function LandingPage() {
           <div className="flex gap-5">
             <Link href="/login" className="hover:text-text-primary">Log in</Link>
             <Link href="/register" className="hover:text-text-primary">Join</Link>
+            <Link href="/terms" className="hover:text-text-primary">Terms</Link>
+            <Link href="/privacy" className="hover:text-text-primary">Privacy</Link>
           </div>
         </div>
       </footer>

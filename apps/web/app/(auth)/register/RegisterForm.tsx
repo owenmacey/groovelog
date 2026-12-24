@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { signInWithEmail } from "@/lib/sign-in";
+import { Turnstile } from "@/components/auth/Turnstile";
+import type { TurnstileHandle } from "@/components/auth/Turnstile";
 
 const USERNAME_REGEX = /^[a-zA-Z0-9._]+$/;
 
@@ -28,6 +30,9 @@ export function RegisterForm() {
   const [formError, setFormError] = useState<string | null>(null);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [usernameTouched, setUsernameTouched] = useState(false);
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const turnstile = useRef<TurnstileHandle>(null);
 
   const registerMutation = trpc.auth.register.useMutation({
     onSuccess: async () => {
@@ -42,6 +47,8 @@ export function RegisterForm() {
       }
     },
     onError: (err) => {
+      // A robot-check token works once, so any failed attempt needs a fresh one.
+      turnstile.current?.reset();
       const msg = err.message;
       if (msg.includes("Username")) {
         setFieldErrors((prev) => ({ ...prev, username: msg }));
@@ -75,9 +82,24 @@ export function RegisterForm() {
       setFieldErrors((prev) => ({ ...prev, password: "Passwords need at least 8 characters." }));
       return;
     }
+    if (!turnstileToken || !acceptTerms) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        robot: turnstileToken ? "" : "Confirm you’re not a robot.",
+        terms: acceptTerms ? "" : "You need to agree to these to make an account.",
+      }));
+      return;
+    }
     setFieldErrors({});
     setFormError(null);
-    registerMutation.mutate({ email, username, password, invitedBy: inviteValid ? invite! : undefined });
+    registerMutation.mutate({
+      email,
+      username,
+      password,
+      invitedBy: inviteValid ? invite! : undefined,
+      acceptTerms: true,
+      turnstileToken,
+    });
   }
 
   const isPending = registerMutation.isPending || isSigningIn;
@@ -140,6 +162,49 @@ export function RegisterForm() {
           hint="At least 8 characters"
           error={fieldErrors["password"] || undefined}
         />
+
+        <div className="pt-1">
+          <Turnstile
+            ref={turnstile}
+            onToken={(t) => {
+              setTurnstileToken(t);
+              if (t) setFieldErrors((prev) => ({ ...prev, robot: "" }));
+            }}
+          />
+          {fieldErrors["robot"] && <p className="mt-1.5 text-sm text-error">{fieldErrors["robot"]}</p>}
+        </div>
+
+        <div>
+          <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-text-secondary">
+            <input
+              type="checkbox"
+              checked={acceptTerms}
+              onChange={(e) => {
+                setAcceptTerms(e.target.checked);
+                if (e.target.checked) setFieldErrors((prev) => ({ ...prev, terms: "" }));
+              }}
+              aria-invalid={Boolean(fieldErrors["terms"])}
+              aria-describedby={fieldErrors["terms"] ? "terms-error" : undefined}
+              className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-[#D6A040]"
+            />
+            <span>
+              I agree to the{" "}
+              <a href="/terms" target="_blank" rel="noopener" className="font-semibold text-text-primary underline underline-offset-4 decoration-border-strong hover:decoration-text-primary">
+                Terms of Service
+              </a>{" "}
+              and{" "}
+              <a href="/privacy" target="_blank" rel="noopener" className="font-semibold text-text-primary underline underline-offset-4 decoration-border-strong hover:decoration-text-primary">
+                Privacy Policy
+              </a>
+              .
+            </span>
+          </label>
+          {fieldErrors["terms"] && (
+            <p id="terms-error" className="mt-1.5 pl-8 text-sm text-error">
+              {fieldErrors["terms"]}
+            </p>
+          )}
+        </div>
 
         {formError && (
           <p role="alert" className="text-sm text-error">

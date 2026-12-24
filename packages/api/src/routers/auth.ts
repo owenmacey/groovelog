@@ -7,6 +7,7 @@ import { registerSchema, loginSchema } from "@groovelog/validators";
 import { router, publicProcedure, protectedProcedure } from "../trpc";
 import { getAuth } from "../lib/auth";
 import { checkContent } from "../lib/moderation";
+import { verifyTurnstile } from "../lib/turnstile";
 
 export const authRouter = router({
   // Register creates the user + credential account manually so we can store username.
@@ -14,6 +15,17 @@ export const authRouter = router({
   register: publicProcedure
     .input(registerSchema)
     .mutation(async ({ input, ctx }) => {
+      // Bot check first, before any database work. Tokens are single use; the form gets a new one on failure.
+      const ip = ctx.req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
+      const human = await verifyTurnstile(input.turnstileToken, ip);
+      if (!human.ok) {
+        throw new TRPCError(
+          human.reason === "failed"
+            ? { code: "BAD_REQUEST", message: "The robot check didn’t go through. Tick it again and retry." }
+            : { code: "SERVICE_UNAVAILABLE", message: "Sign-up isn’t available right now. Try again in a few minutes." }
+        );
+      }
+
       // Username content check
       if (!checkContent(input.username)) {
         throw new TRPCError({

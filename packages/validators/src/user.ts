@@ -33,6 +33,10 @@ export const registerSchema = z.object({
   displayName: displayNameSchema.optional(),
   /** Username from an invite link (/join/<username>); the two accounts follow each other. */
   invitedBy: z.string().min(1).max(30).optional(),
+  /** Ticked "I agree to the Terms of Service and Privacy Policy". Sign-up is refused without it. */
+  acceptTerms: z.literal(true, { errorMap: () => ({ message: "You need to agree to the Terms of Service and Privacy Policy." }) }),
+  /** Token from the Cloudflare Turnstile widget ("Verify you are human"). */
+  turnstileToken: z.string().min(1, "Confirm you’re not a robot.").max(2048),
 });
 
 export const loginSchema = z.object({

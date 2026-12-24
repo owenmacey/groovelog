@@ -57,8 +57,8 @@ export function WallStep({
 
   const filler = "plus some well-known records to fill out the wall.";
   let note: string;
-  if (source === "lastfm" || source === "artists") {
-    const base = builtFrom ?? (source === "lastfm" ? "Your most played albums on Last.fm." : "Built from what you picked.");
+  if (source === "artists") {
+    const base = builtFrom ?? "Built from what you picked.";
     note = toppedUp ? `${base.replace(/\.$/, "")}, ${filler}` : base;
   } else {
     note = "Some well-known records, since you skipped telling us what you like.";
@@ -195,9 +195,6 @@ function WallCoverButton({
         <span className="block truncate text-[13px] font-semibold leading-tight text-text-primary">{album.title}</span>
         <span className="block truncate text-xs leading-tight text-text-secondary">
           {album.artist}
-          {album.plays !== null && album.plays > 0 && (
-            <span className="font-mono"> · {album.plays.toLocaleString("en-GB")} plays</span>
-          )}
         </span>
       </span>
     </button>

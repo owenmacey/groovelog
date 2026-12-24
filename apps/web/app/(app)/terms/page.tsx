@@ -1,0 +1,86 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Contact, LegalPage, Section } from "@/components/legal/LegalPage";
+
+export const metadata: Metadata = { title: "Terms of Service" };
+
+export default function TermsPage() {
+  return (
+    <LegalPage
+      title="Terms of Service"
+      intro="These are the rules for using Groovelog. By making an account, you agree to them. They’re written to be read, so they’re short."
+    >
+      <Section title="Your account">
+        <ul>
+          <li>You need to be at least 13 years old to use Groovelog.</li>
+          <li>Use an email address you can get into, and keep your password to yourself. You’re responsible for what happens on your account.</li>
+          <li>One person per account. Don’t make accounts with bots or scripts, and don’t pretend to be someone else.</li>
+          <li>Usernames that impersonate someone or are offensive can be changed or taken back.</li>
+        </ul>
+      </Section>
+
+      <Section title="What you post">
+        <p>
+          Your ratings, reviews and logs are yours. By posting them, you let Groovelog store them and show them on the site:
+          on your profile, on album and track pages, in other members’ feeds, and on share cards you choose to make.
+        </p>
+        <p>
+          <strong>Profiles and published entries are public.</strong> Anyone can read them, including people who aren’t logged
+          in. Drafts and your email address stay private. The <Link href="/privacy" className="font-semibold text-text-primary underline underline-offset-4 decoration-border-strong hover:decoration-text-primary">Privacy Policy</Link> explains what’s visible and what isn’t.
+        </p>
+      </Section>
+
+      <Section title="Rules">
+        <p>Don’t use Groovelog to:</p>
+        <ul>
+          <li>harass, threaten or bully anyone, or post hateful content about people for who they are;</li>
+          <li>post anything illegal, sexual content involving minors, or other people’s private information;</li>
+          <li>spam, advertise, or post the same thing over and over;</li>
+          <li>scrape the site, overload it, or try to get into accounts or systems that aren’t yours.</li>
+        </ul>
+        <p>Strong opinions about music are the point. Being cruel to people isn’t.</p>
+      </Section>
+
+      <Section title="Moderation">
+        <p>
+          Content that breaks these rules can be removed, and accounts that break them can be suspended or closed, with or
+          without warning depending on how serious it is.
+        </p>
+      </Section>
+
+      <Section title="Music information">
+        <p>
+          Album, track and artist details and cover art come from Spotify and belong to their owners. Groovelog isn’t
+          affiliated with or endorsed by Spotify or any label or artist.
+        </p>
+      </Section>
+
+      <Section title="The service">
+        <p>
+          Groovelog is a small, independent project. It’s provided as it is, without guarantees: it may have bugs or downtime,
+          and features may change or be removed. To the extent the law allows, Groovelog isn’t liable for losses that come from
+          using it, or from not being able to use it.
+        </p>
+      </Section>
+
+      <Section title="Leaving">
+        <p>
+          You can stop using Groovelog at any time. To have your account and everything you’ve posted deleted, email <Contact />.
+        </p>
+      </Section>
+
+      <Section title="Changes">
+        <p>
+          If these terms change, the date at the top of this page changes too. Big changes will be pointed out on the site
+          before they apply. Carrying on using Groovelog after that means you accept the new terms.
+        </p>
+      </Section>
+
+      <Section title="Questions">
+        <p>
+          Email <Contact />.
+        </p>
+      </Section>
+    </LegalPage>
+  );
+}

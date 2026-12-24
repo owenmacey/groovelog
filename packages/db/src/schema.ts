@@ -307,16 +307,16 @@ export const feedEvents = pgTable(
 // ─── Music preferences (onboarding) ────────────────────────────────────────────
 // What a new member told us about their taste, used to build their first wall of albums.
 
-export type MusicPreferenceSource = "lastfm" | "artists" | "skipped";
-export type LastfmPeriod = "7day" | "1month" | "3month" | "6month" | "12month" | "overall";
+export type MusicPreferenceSource = "artists" | "skipped";
 
 export const userMusicPreferences = pgTable("user_music_preferences", {
   userId: text("user_id")
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
   source: varchar("source", { length: 20 }).$type<MusicPreferenceSource>().notNull(),
+  // Left over from a Last.fm import that was removed. Always null; kept so the live table needs no migration.
   lastfmUsername: varchar("lastfm_username", { length: 64 }),
-  lastfmPeriod: varchar("lastfm_period", { length: 10 }).$type<LastfmPeriod>(),
+  lastfmPeriod: varchar("lastfm_period", { length: 10 }),
   artistSpotifyIds: jsonb("artist_spotify_ids").$type<string[]>().default([]).notNull(),
   genres: jsonb("genres").$type<string[]>().default([]).notNull(),
   /** Set when the member finishes or skips onboarding. */

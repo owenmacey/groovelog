@@ -1,4 +1,3 @@
-import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
 import { albumEntries, userMusicPreferences } from "@groovelog/db";
 import type { UserMusicPreferences } from "@groovelog/db";
@@ -6,8 +5,6 @@ import { ONBOARDING_GENRES, savePreferencesInputSchema } from "@groovelog/valida
 import { protectedProcedure, router } from "../trpc";
 import { getSpotifyClient } from "../lib/spotify";
 import type { SpotifyAlbumSimple, SpotifyClient } from "../lib/spotify";
-import { getTopAlbums, isLastfmAvailable, LastfmError } from "../lib/lastfm";
-import type { LastfmTopAlbum } from "../lib/lastfm";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -17,8 +14,6 @@ export type WallAlbum = {
   artist: string;
   coverUrl: string;
   year: string | null;
-  /** Last.fm play count, when the album came from the member's own scrobbles. */
-  plays: number | null;
 };
 
 const WALL_MAX = 60;
@@ -46,7 +41,7 @@ function wallImage(images: SpotifyAlbumSimple["images"]): string | null {
   return (sorted.find((im) => (im.width ?? 0) >= 300) ?? sorted[sorted.length - 1])?.url ?? null;
 }
 
-function toWallAlbum(a: SpotifyAlbumSimple, plays: number | null = null): WallAlbum | null {
+function toWallAlbum(a: SpotifyAlbumSimple): WallAlbum | null {
   const coverUrl = wallImage(a.images);
   if (!coverUrl) return null;
   return {
@@ -55,7 +50,6 @@ function toWallAlbum(a: SpotifyAlbumSimple, plays: number | null = null): WallAl
     artist: a.artists[0]?.name ?? "",
     coverUrl,
     year: a.release_date ? a.release_date.slice(0, 4) : null,
-    plays,
   };
 }
 
@@ -72,8 +66,8 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
   return out;
 }
 
-/** Finds the Spotify album for a Last.fm top album, or null when there's no confident match. */
-async function matchOnSpotify(spotify: SpotifyClient, album: LastfmTopAlbum): Promise<SpotifyAlbumSimple | null> {
+/** Finds the Spotify album for a title and artist, or null when there's no confident match. */
+async function matchOnSpotify(spotify: SpotifyClient, album: { title: string; artist: string }): Promise<SpotifyAlbumSimple | null> {
   const title = normalize(album.title);
   const artist = normalize(album.artist);
   try {
@@ -162,7 +156,7 @@ async function genreAlbums(spotify: SpotifyClient, genre: string, exclude: Set<s
 
   const anchor = ONBOARDING_GENRES.find((t) => normalize(t.genre) === g);
   if (anchor) {
-    const m = await matchOnSpotify(spotify, { title: anchor.album, artist: anchor.artist, plays: 0 });
+    const m = await matchOnSpotify(spotify, { title: anchor.album, artist: anchor.artist });
     if (m) out.push(m);
   }
 
@@ -219,14 +213,7 @@ async function buildWall(spotify: SpotifyClient, prefs: UserMusicPreferences): P
     wall.push(a);
   };
 
-  // 1. Their own top albums from Last.fm, in play-count order.
-  if (prefs.source === "lastfm" && prefs.lastfmUsername && prefs.lastfmPeriod) {
-    const top = await getTopAlbums(prefs.lastfmUsername, prefs.lastfmPeriod, 50).catch(() => []);
-    const matched = await mapLimit(top, 6, (a) => matchOnSpotify(spotify, a));
-    matched.forEach((m, i) => m && push(toWallAlbum(m, top[i]!.plays)));
-  }
-
-  // 2 + 3. Albums by the artists they picked, and by a few artists from each genre they chose,
+  // Albums by the artists they picked, and by a few artists from each genre they chose,
   // fetched together and woven two-to-one so genre picks show up near the top, not only at the end.
   const picked = new Set(prefs.artistSpotifyIds);
   const [artistLists, genreLists] = await Promise.all([
@@ -277,7 +264,6 @@ export const onboardingRouter = router({
       }),
     ]);
     return {
-      lastfmAvailable: isLastfmAvailable(),
       preferences: prefs ?? null,
       hasPublishedEntry: Boolean(published),
     };
@@ -286,31 +272,8 @@ export const onboardingRouter = router({
   savePreferences: protectedProcedure
     .input(savePreferencesInputSchema)
     .mutation(async ({ input, ctx }) => {
-      // Check the Last.fm account before saving, so a typo gets caught on this step, not on an empty wall.
-      if (input.source === "lastfm") {
-        try {
-          const top = await getTopAlbums(input.lastfmUsername, input.lastfmPeriod, 1);
-          if (top.length === 0) {
-            throw new TRPCError({
-              code: "BAD_REQUEST",
-              message: "That account has no albums scrobbled in that time. Try a longer period.",
-            });
-          }
-        } catch (err) {
-          if (err instanceof LastfmError) {
-            throw new TRPCError({
-              code: err.kind === "not_found" ? "BAD_REQUEST" : "SERVICE_UNAVAILABLE",
-              message: err.message,
-            });
-          }
-          throw err;
-        }
-      }
-
       const values = {
         source: input.source,
-        lastfmUsername: input.source === "lastfm" ? input.lastfmUsername : null,
-        lastfmPeriod: input.source === "lastfm" ? input.lastfmPeriod : null,
         artistSpotifyIds: input.source === "artists" ? input.artistSpotifyIds : [],
         genres: input.source === "skipped" ? [] : input.genres,
         updatedAt: new Date(),
@@ -334,7 +297,7 @@ export const onboardingRouter = router({
     });
     if (!prefs || prefs.source === "skipped") return { albums: [] as WallAlbum[], source: prefs?.source ?? null };
 
-    const cacheKey = `onboarding:wall:v5:${ctx.user.id}:${prefs.updatedAt.getTime()}`;
+    const cacheKey = `onboarding:wall:v6:${ctx.user.id}:${prefs.updatedAt.getTime()}`;
     const cached = await cacheGet(ctx.redis, cacheKey);
     if (cached) return { albums: JSON.parse(cached) as WallAlbum[], source: prefs.source };
 

@@ -1,14 +1,5 @@
 import { z } from "zod";
 
-export const LASTFM_PERIODS = ["7day", "1month", "3month", "6month", "12month", "overall"] as const;
-export const lastfmPeriodSchema = z.enum(LASTFM_PERIODS);
-
-// Last.fm usernames: 2–15 characters, start with a letter, then letters, digits, _ or -.
-export const lastfmUsernameSchema = z
-  .string()
-  .trim()
-  .regex(/^[A-Za-z][A-Za-z0-9_-]{1,14}$/, "That doesn’t look like a Last.fm username.");
-
 // Each genre is shown with one well-known album's cover, so the tiles look like records, not buttons.
 export const ONBOARDING_GENRES: ReadonlyArray<{ genre: string; album: string; artist: string }> = [
   { genre: "Indie rock", album: "Is This It", artist: "The Strokes" },
@@ -40,12 +31,6 @@ export const ONBOARDING_GENRES: ReadonlyArray<{ genre: string; album: string; ar
 const genresSchema = z.array(z.string().trim().min(1).max(40)).max(12).default([]);
 
 export const savePreferencesSchema = z.discriminatedUnion("source", [
-  z.object({
-    source: z.literal("lastfm"),
-    lastfmUsername: lastfmUsernameSchema,
-    lastfmPeriod: lastfmPeriodSchema,
-    genres: genresSchema,
-  }),
   // Artists, genres, or both. (Nothing at all is "skipped".)
   z.object({
     source: z.literal("artists"),

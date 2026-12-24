@@ -6,7 +6,7 @@ import Link from "next/link";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { ArtistStep } from "./ArtistStep";
-import type { LastfmChoice, LastfmPeriod, PickedArtist } from "./ArtistStep";
+import type { PickedArtist } from "./ArtistStep";
 import { GenreStep } from "./GenreStep";
 import { WallStep } from "./WallStep";
 import { InviteStep } from "./InviteStep";
@@ -15,15 +15,6 @@ import type { ArtistTile, GenreTile } from "@/lib/onboarding";
 
 type Step = "artists" | "genres" | "wall" | "invite";
 const STEPS: Step[] = ["artists", "genres", "wall", "invite"];
-
-const PERIOD_LABELS: Record<LastfmPeriod, string> = {
-  "7day": "last 7 days",
-  "1month": "last month",
-  "3month": "last 3 months",
-  "6month": "last 6 months",
-  "12month": "last 12 months",
-  overall: "all time",
-};
 
 /** "Radiohead, Frank Ocean, Fleetwood Mac and 2 more" */
 function listOf(items: string[], max = 4): string {
@@ -57,7 +48,6 @@ export function WelcomeFlow({
   const [loggedCount, setLoggedCount] = useState(0);
   const [picked, setPicked] = useState<PickedArtist[]>([]);
   const [genres, setGenres] = useState<string[]>([]);
-  const [lastfm, setLastfm] = useState<LastfmChoice>({ enabled: false, username: "", period: "12month" });
   const [artistError, setArtistError] = useState<string | null>(null);
   const [genreError, setGenreError] = useState<string | null>(null);
   const [savedSource, setSavedSource] = useState<string | null>(null);
@@ -86,9 +76,6 @@ export function WelcomeFlow({
       savedArtists.map((q) => ({ spotifyId: q.data!.artist.spotifyId, name: q.data!.artist.name, imageUrl: q.data!.artist.imageUrl }))
     );
     setGenres(prefs.genres);
-    if (prefs.source === "lastfm" && prefs.lastfmUsername) {
-      setLastfm({ enabled: true, username: prefs.lastfmUsername, period: (prefs.lastfmPeriod ?? "12month") as LastfmPeriod });
-    }
     setSavedSource(prefs.source);
     setStep("wall");
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -99,10 +86,8 @@ export function WelcomeFlow({
   async function buildWall(skipGenres = false) {
     setGenreError(null);
     const g = skipGenres ? [] : genres;
-    const usingLastfm = status.data?.lastfmAvailable && lastfm.enabled;
-    const input = usingLastfm
-      ? { source: "lastfm" as const, lastfmUsername: lastfm.username.trim(), lastfmPeriod: lastfm.period, genres: g }
-      : picked.length + g.length > 0
+    const input =
+      picked.length + g.length > 0
         ? { source: "artists" as const, artistSpotifyIds: picked.map((a) => a.spotifyId), genres: g }
         : { source: "skipped" as const };
     try {
@@ -113,14 +98,7 @@ export function WelcomeFlow({
       setStep("wall");
       window.scrollTo({ top: 0 });
     } catch (err) {
-      const message = err instanceof Error ? err.message : "That didn’t save. Try again in a minute.";
-      // A Last.fm problem belongs on the step where the username was typed.
-      if (input.source === "lastfm") {
-        setArtistError(message);
-        setStep("artists");
-      } else {
-        setGenreError(message);
-      }
+      setGenreError(err instanceof Error ? err.message : "That didn’t save. Try again in a minute.");
     }
   }
 
@@ -143,9 +121,7 @@ export function WelcomeFlow({
   }
 
   let builtFrom: string | null = null;
-  if (savedSource === "lastfm") {
-    builtFrom = `Your most played albums on Last.fm (${PERIOD_LABELS[lastfm.period]})${genres.length ? `, plus ${listOf(genres, 3)}` : ""}.`;
-  } else if (savedSource === "artists") {
+  if (savedSource === "artists") {
     const artists = picked.map((a) => a.name);
     if (artists.length && genres.length) builtFrom = `Built from ${listOf(artists, 4)}, plus ${listOf(genres, 3)}.`;
     else if (artists.length) builtFrom = `Built from ${listOf(artists)}.`;
@@ -199,12 +175,6 @@ export function WelcomeFlow({
           popular={popularArtists}
           picked={picked}
           onPickedChange={setPicked}
-          lastfmAvailable={status.data?.lastfmAvailable ?? false}
-          lastfm={lastfm}
-          onLastfmChange={(l) => {
-            setLastfm(l);
-            setArtistError(null);
-          }}
           error={artistError}
           onNext={() => {
             setArtistError(null);
@@ -212,7 +182,6 @@ export function WelcomeFlow({
           }}
           onSkip={() => {
             setPicked([]);
-            setLastfm((l) => ({ ...l, enabled: false }));
             go("genres");
           }}
         />

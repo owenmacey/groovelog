@@ -9,8 +9,6 @@ const envSchema = z.object({
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.string().url(),
   NEXT_PUBLIC_APP_URL: z.string().url(),
-  // Optional: without it, onboarding hides the Last.fm option and offers artist picks only.
-  LASTFM_API_KEY: z.string().min(1).optional(),
 });
 
 type Env = z.infer<typeof envSchema>;

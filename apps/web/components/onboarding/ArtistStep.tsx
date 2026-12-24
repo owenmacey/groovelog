@@ -9,18 +9,8 @@ import { StepFooter } from "./StepFooter";
 import type { ArtistTile } from "@/lib/onboarding";
 
 export type PickedArtist = { spotifyId: string; name: string; imageUrl: string | null };
-export type LastfmPeriod = "7day" | "1month" | "3month" | "6month" | "12month" | "overall";
-export type LastfmChoice = { enabled: boolean; username: string; period: LastfmPeriod };
 
 const MAX_ARTISTS = 30;
-
-const PERIODS: { value: LastfmPeriod; label: string }[] = [
-  { value: "1month", label: "Last month" },
-  { value: "3month", label: "Last 3 months" },
-  { value: "6month", label: "Last 6 months" },
-  { value: "12month", label: "Last 12 months" },
-  { value: "overall", label: "All time" },
-];
 
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value);
@@ -35,9 +25,6 @@ export function ArtistStep({
   popular,
   picked,
   onPickedChange,
-  lastfmAvailable,
-  lastfm,
-  onLastfmChange,
   error,
   onNext,
   onSkip,
@@ -45,9 +32,6 @@ export function ArtistStep({
   popular: ArtistTile[];
   picked: PickedArtist[];
   onPickedChange: (p: PickedArtist[]) => void;
-  lastfmAvailable: boolean;
-  lastfm: LastfmChoice;
-  onLastfmChange: (l: LastfmChoice) => void;
   error: string | null;
   onNext: () => void;
   onSkip: () => void;
@@ -74,8 +58,7 @@ export function ArtistStep({
     ? (search.data?.artists ?? []).slice(0, 8).map((a) => ({ spotifyId: a.spotifyId, name: a.name, imageUrl: a.imageUrl }))
     : [];
 
-  const usingLastfm = lastfmAvailable && lastfm.enabled;
-  const canContinue = usingLastfm ? lastfm.username.trim().length >= 2 : picked.length > 0;
+  const canContinue = picked.length > 0;
 
   return (
     <>
@@ -86,16 +69,11 @@ export function ArtistStep({
             Who do you listen to?
           </h1>
           <p className="mt-4 max-w-[60ch] text-base leading-relaxed text-text-secondary sm:text-lg">
-            {usingLastfm
-              ? "We’ll start from the albums you’ve played most on Last.fm."
-              : "Tap the artists you love. Search for anyone who isn’t here."}
+            Tap the artists you love. Search for anyone who isn’t here.
           </p>
 
-          {usingLastfm ? (
-            <LastfmForm lastfm={lastfm} onChange={onLastfmChange} />
-          ) : (
-            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <label className="relative block w-full max-w-xl">
+          <div className="mt-8">
+            <label className="relative block w-full max-w-xl">
                 <span className="sr-only">Search for an artist</span>
                 <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-text-tertiary" aria-hidden />
                 <input
@@ -106,17 +84,7 @@ export function ArtistStep({
                   className="h-12 w-full rounded-sm border border-border-default bg-bg-elevated pl-12 pr-4 text-base text-text-primary placeholder:text-text-tertiary transition-colors hover:border-border-strong focus:border-border-accent focus:outline-none focus:ring-2 focus:ring-accent-gold"
                 />
               </label>
-              {lastfmAvailable && (
-                <button
-                  type="button"
-                  onClick={() => onLastfmChange({ ...lastfm, enabled: true })}
-                  className="rounded-sm text-sm font-medium text-text-secondary underline underline-offset-4 decoration-border-strong transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-gold"
-                >
-                  Use my Last.fm instead
-                </button>
-              )}
-            </div>
-          )}
+          </div>
 
           {error && (
             <p role="alert" className="mt-4 text-sm text-error">
@@ -125,7 +93,7 @@ export function ArtistStep({
           )}
         </div>
 
-        {!usingLastfm && searching && (
+        {searching && (
           <section aria-label="Search results" className="pb-10">
             <p className="mx-auto max-w-7xl px-5 pb-3 text-sm text-text-secondary sm:px-8">
               {search.isLoading
@@ -142,36 +110,22 @@ export function ArtistStep({
           </section>
         )}
 
-        {!usingLastfm && (
-          <section aria-label="Artists to pick from">
-            {searching && (
-              <p className="mx-auto max-w-7xl px-5 pb-3 text-sm text-text-secondary sm:px-8">Or pick from these</p>
-            )}
-            {wall.length > 0 ? (
-              <ArtistGrid artists={wall} pickedIds={pickedIds} onToggle={toggle} animate />
-            ) : (
-              <p className="mx-auto max-w-7xl px-5 text-sm text-text-secondary sm:px-8">
-                Couldn’t load the artist wall just now. Search for someone above.
-              </p>
-            )}
-          </section>
-        )}
+        <section aria-label="Artists to pick from">
+          {searching && (
+            <p className="mx-auto max-w-7xl px-5 pb-3 text-sm text-text-secondary sm:px-8">Or pick from these</p>
+          )}
+          {wall.length > 0 ? (
+            <ArtistGrid artists={wall} pickedIds={pickedIds} onToggle={toggle} animate />
+          ) : (
+            <p className="mx-auto max-w-7xl px-5 text-sm text-text-secondary sm:px-8">
+              Couldn’t load the artist wall just now. Search for someone above.
+            </p>
+          )}
+        </section>
       </main>
 
       <StepFooter onSkip={onSkip} continueLabel="Continue" canContinue={canContinue} onContinue={onNext}>
-        {usingLastfm ? (
-          <p className="text-sm text-text-secondary">
-            {lastfm.username.trim() ? (
-              <>
-                Last.fm: <span className="font-semibold text-text-primary">{lastfm.username.trim()}</span>
-              </>
-            ) : (
-              "Type your Last.fm username."
-            )}
-          </p>
-        ) : (
-          <PickedSummary picked={picked} />
-        )}
+        <PickedSummary picked={picked} />
       </StepFooter>
     </>
   );
@@ -282,51 +236,5 @@ function ArtistTileButton({
         <span className="block truncate text-[13px] font-semibold leading-tight sm:text-sm">{artist.name}</span>
       </span>
     </button>
-  );
-}
-
-function LastfmForm({ lastfm, onChange }: { lastfm: LastfmChoice; onChange: (l: LastfmChoice) => void }) {
-  return (
-    <div className="mt-8 max-w-xl">
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
-        <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-text-secondary">Last.fm username</span>
-          <input
-            value={lastfm.username}
-            onChange={(e) => onChange({ ...lastfm, username: e.target.value })}
-            autoCapitalize="none"
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={15}
-            autoFocus
-            className="h-12 w-full rounded-sm border border-border-default bg-bg-elevated px-3 text-base text-text-primary transition-colors hover:border-border-strong focus:border-border-accent focus:outline-none focus:ring-2 focus:ring-accent-gold"
-          />
-        </label>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-text-secondary">Top albums from</span>
-          <select
-            value={lastfm.period}
-            onChange={(e) => onChange({ ...lastfm, period: e.target.value as LastfmPeriod })}
-            className="h-12 w-full rounded-sm border border-border-default bg-bg-elevated px-3 text-base text-text-primary transition-colors hover:border-border-strong focus:border-border-accent focus:outline-none focus:ring-2 focus:ring-accent-gold"
-          >
-            {PERIODS.map((p) => (
-              <option key={p.value} value={p.value}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <p className="mt-3 text-sm text-text-secondary">
-        We only read your top albums. Nothing gets posted to Last.fm.{" "}
-        <button
-          type="button"
-          onClick={() => onChange({ ...lastfm, enabled: false })}
-          className="rounded-sm font-medium text-text-primary underline underline-offset-4 decoration-border-strong hover:decoration-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-gold"
-        >
-          Pick artists instead
-        </button>
-      </p>
-    </div>
   );
 }

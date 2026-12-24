@@ -5,6 +5,4 @@ export type WallAlbum = {
   artist: string;
   coverUrl: string;
   year: string | null;
-  /** Last.fm play count, when the album came from the member's own scrobbles. */
-  plays: number | null;
 };

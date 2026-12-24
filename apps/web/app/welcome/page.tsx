@@ -20,7 +20,6 @@ async function loadFallback(): Promise<WallAlbum[]> {
       artist: c.artist,
       coverUrl: c.coverUrl,
       year: null,
-      plays: null,
     }));
   } catch {
     return [];
