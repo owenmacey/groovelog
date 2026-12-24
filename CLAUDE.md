@@ -88,7 +88,7 @@ The full rules are in `PRODUCT.md`. The essentials, plus feedback the owner gave
 
 ## Redesign plan and status
 
-Phases 1 and 2 were merged into `main` on 2026-12-24 (fast-forward to `bcf9626`), so they are live. Start each later phase on its own branch off `main` (for example `redesign/phase-3-profile`) unless the owner says otherwise.
+**Phases 1, 2 and 3 are finished and on `main`** (Phase 3 pushed 2026-12-24 from `redesign/phase-3-profile`; that branch is done, so don't add to it). **Next up is Phase 4.** Start it on a new branch off an up-to-date `main` unless the owner says otherwise. Pushing to `main` deploys to production; the owner has so far asked for each finished change to be pushed to both the branch and `main`.
 
 ### Phase 1: landing page and public pages (DONE)
 Commits `80a802c` and `166aab9`.
@@ -103,7 +103,7 @@ Commits `80a802c` and `166aab9`.
   - **After login, sign-up or logout:** a full page load (`window.location.assign`), so the session shows without a refresh. New accounts are signed in automatically.
   - **Safety and errors:** `?from=` is validated by `lib/redirect.ts` (same-site paths only). Errors come from `lib/sign-in.ts`; a server failure is no longer shown as "wrong password".
 
-### Phase 2: onboarding, invites and share card (DONE, merged to `main` 2026-12-24)
+### Phase 2: onboarding, invites and share card (DONE, live)
 The first-run flow from `PRODUCT.md`: **create account → music preferences → wall of albums → click one you've heard and rate it track by track → it becomes your first log entry.**
 - **Route:** `app/welcome/page.tsx` (members only, added to `middleware.ts`). Sign-up now redirects there (`RegisterForm.tsx`). Three steps with a gold progress line in the header and a sticky bottom bar (`StepFooter`) showing picks, Back, Skip and Continue. Components in `components/onboarding/`: `WelcomeFlow` (state for all steps), `ArtistStep`, `GenreStep`, `WallStep`, `AlbumSheet`.
 - **Step 1, artists:** a wall of 48 hand-picked well-known artists (photo plus name; tap to pick, gold frame and check) plus a search box whose results appear as tiles above the wall. Artists picked from search go to the front of the wall. The list is in `apps/web/lib/onboarding.ts`, resolved by **plain-name** Spotify artist search (the `artist:"…"` filter surfaces same-name lookalike profiles with no photo) and cached a day.
@@ -125,8 +125,14 @@ The first-run flow from `PRODUCT.md`: **create account → music preferences →
 - **Legal pages:** `/terms` and `/privacy` (`app/(app)/terms`, `app/(app)/privacy`, shared `components/legal/LegalPage.tsx`). Plain-language drafts written from what the app really does; the owner should review them. Contact address and "last updated" date live in `apps/web/lib/legal.ts`. There is no in-app account deletion yet; the pages say to email for it. Update the pages when data handling changes (new processors, analytics, emails).
 - **Testing tip:** `impeccable shot` can't log in. Driving headless Chrome with `puppeteer-core` works, but use raw CDP `Runtime.evaluate` rather than puppeteer's `page.evaluate`/`::-p-text`, which stall against the installed Chrome.
 
-### Phase 3: log, profile and entry pages
-The profile becomes the user's taste portrait: a dated log timeline (entries grouped by date), their ratings, their top-rated albums and tracks. Redesign `user/[username]` and `entry/[id]` in the new fonts and look. The entry page shows the overall rating, the separate track average, every track rating and the review.
+### Phase 3: log, profile and entry pages (DONE)
+- **Entry page** (`app/(app)/entry/[id]`): large cover (sticky on desktop), overall rating beside the track average, review, and every track on the album including "Not rated" ones (`entry.getEntry` returns `tracks`). The owner wants the "← Back" link kept.
+- **Track graph** (`components/entry/TrackBars.tsx`): one upright bar per track in album order. Hidden until at least 3 tracks and half the album are rated (`hasShape`). Bright gold marks favourites only when three or fewer tracks share the top score (`favouriteScore`). Always label it "Rating for each track"; the owner wants graphs to be clear to a first-time visitor.
+- **Profile** (`app/(app)/user/[username]`, `components/profile/`), one thing at a time because the owner found side-by-side sections overwhelming: header, four big top-rated covers (needs 5+ rated albums), then top-rated tracks (10+ ratings) beside "How X rates tracks" (20+ ratings; sideways bars, so it isn't confused with the track graph), then the log grouped by month.
+- **Data:** `entry.listUserEntries` is the log (ordered by `listenedAt`, else `publishedAt`; offset cursor); `entry.getTopRated` returns top albums, top tracks and the rating spread.
+- **Rules to keep:** anything returning someone's user row must use `publicUserColumns` (`packages/api/src/lib/public-user.ts`), because the full row holds their email. Look usernames up with `usernameIs` (`lib/username.ts`), not `ilike`, which treats `_` as a wildcard. Format `listenedAt` with `formatDay`/`parseDay` (`apps/web/lib/utils.ts`), or it shows a day early in the Americas.
+- The username form and the followers pop-up still have the old rounded styling (Phase 5).
+- The local demo account has made-up entries (ids `demo_*`) for testing.
 
 ### Phase 4: album, track, artist pages, discovery and the feed
 Redesign `album/[id]`, `track/[id]` and `artist/[id]` in the new look: real member ratings and reviews, and honest empty states ("No one has logged this yet. Be the first."), never fake counts. Restyle search and the feed. The search page still has the old styling (old fonts, rounded cards).
@@ -137,6 +143,10 @@ Restyle settings and drafts. Make the redesign fonts global and remove the old o
 ---
 
 ## Known issues and loose ends
+- **Owner to-dos on Vercel (not confirmed done):** add `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` (Sensitive) from `.env.local`, or production sign-up is refused; check `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL` are `https://www.groovelog.live`; after a deploy, test an avatar upload, then revoke the old `BLOB_READ_WRITE_TOKEN` (Blob now uses OIDC) and test again. The owner should also review the Terms and Privacy pages.
+- The share card and invite flow haven't been checked on the live site yet.
+- Vercel build logs warn that `BLOB_STORE_ID`, `BLOB_WEBHOOK_PUBLIC_KEY`, `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` aren't in `turbo.json` `globalEnv`. Harmless at runtime; add them to silence it.
+- There is no in-app "Delete my account" yet (offered to the owner, not decided; Phase 5 settings is the natural place).
 - **Logged-in visitors on `/` still see "Start your log" and "Log in".** The page is statically regenerated (`revalidate = 600`), so the fix is a small client component that reads `trpc.auth.me` and swaps in something like "Go to your feed". The owner was offered this but hasn't decided.
 - The empty-star colour in `HalfStarRating` has low contrast against the dark background.
 - Logged-out visitors opening the mobile menu still see Feed and People links (which go to login).
