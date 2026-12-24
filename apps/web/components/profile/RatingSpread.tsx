@@ -1,4 +1,4 @@
-/** Fewer ratings than this don't say anything about how someone rates. */
+/** Fewer track ratings than this don't say anything about how someone rates. */
 const MIN_RATINGS = 20;
 
 /** Rows of the breakdown; `from`/`to` are stored ratings (1–10, twice the stars). */
@@ -11,12 +11,27 @@ const ROWS = [
 ];
 
 /**
- * How many tracks a member has given each star rating, laid out like the breakdown on a product
+ * How many ratings there are at each star level (a member's tracks, or an album's members), laid out like the breakdown on a product
  * or app review page. Sideways on purpose: upright bars on this site mean one album's tracks in order.
  */
-export function RatingSpread({ spread, heading, albumAverage }: { spread: number[]; heading: string; albumAverage: string | null }) {
+export function RatingSpread({
+  spread,
+  heading,
+  albumAverage = null,
+  min = MIN_RATINGS,
+  unit = "track",
+}: {
+  /** Ten counts, one for each stored rating from 1 to 10. */
+  spread: number[];
+  heading: string;
+  albumAverage?: string | null;
+  /** Shown only once there are this many ratings. */
+  min?: number;
+  /** What is being counted, in the singular. */
+  unit?: string;
+}) {
   const total = spread.reduce((a, b) => a + b, 0);
-  if (total < MIN_RATINGS) return null;
+  if (total < min) return null;
   const rows = ROWS.map((r) => ({ ...r, count: spread.slice(r.from - 1, r.to).reduce((a, b) => a + b, 0) }));
   const most = Math.max(...rows.map((r) => r.count));
 
@@ -25,7 +40,7 @@ export function RatingSpread({ spread, heading, albumAverage }: { spread: number
       <h2 className="mb-4 break-words font-display text-xl font-bold tracking-[-0.01em]">{heading}</h2>
       <ul className="space-y-3.5 text-[15px] text-text-secondary">
         {rows.map((r) => (
-          <li key={r.stars} className="grid grid-cols-[5.5rem_minmax(0,1fr)_4.5rem] items-center gap-x-3 leading-tight">
+          <li key={r.stars} className="grid grid-cols-[5.5rem_minmax(0,1fr)_5.25rem] items-center gap-x-3 leading-tight">
             <span className="whitespace-nowrap">
               {r.stars} <span aria-hidden="true" >★</span>
               <span className="sr-only">stars</span>
@@ -34,7 +49,7 @@ export function RatingSpread({ spread, heading, albumAverage }: { spread: number
               {r.count > 0 && <span className="block h-full bg-accent-gold-dim" style={{ width: `max(3px, ${(r.count / most) * 100}%)` }} />}
             </span>
             <span className="whitespace-nowrap text-right">
-              {r.count} {r.count === 1 ? "track" : "tracks"}
+              {r.count} {r.count === 1 ? unit : `${unit}s`}
             </span>
           </li>
         ))}

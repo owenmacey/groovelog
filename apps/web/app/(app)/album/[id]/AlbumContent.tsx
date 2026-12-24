@@ -1,267 +1,221 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeft, BookOpen } from "lucide-react";
+import { BackButton } from "@/components/layout/BackButton";
+import { MemberScore } from "@/components/catalog/MemberScore";
 import { PageShell } from "@/components/layout/PageShell";
-import { TrackRow } from "@/components/catalog/TrackRow";
+import { RatingSpread } from "@/components/profile/RatingSpread";
+import { HalfStarRating } from "@/components/rating/HalfStarRating";
 import { Button } from "@/components/ui/Button";
 import { EntryEditor, type EntryData } from "@/components/entry/EntryEditor";
-import type { TrackItem } from "@/components/entry/TrackRatingsList";
+import { ShareCardButton } from "@/components/share/ShareCardDialog";
 import { trpc } from "@/lib/trpc";
-import { formatRating, formatCount } from "@/lib/utils";
+import { formatRating } from "@/lib/utils";
+import { AlbumEntries } from "./AlbumEntries";
+import { AlbumSkeleton } from "./AlbumSkeleton";
+import { AlbumTracklist } from "./AlbumTracklist";
 
-// ── Rating histogram (bars 1–10) ──────────────────────────────────────────────
+/** With fewer ratings than this the breakdown just repeats the list of members. */
+const MIN_FOR_SPREAD = 5;
 
-function RatingHistogram({
-  distribution,
-}: {
-  distribution: { rating: number; count: number }[];
-}) {
-  const byRating = new Map(distribution.map((d) => [d.rating, d.count]));
-  const maxCount = Math.max(...Array.from(byRating.values()), 1);
+const primary =
+  "inline-flex h-12 items-center rounded-sm bg-accent-gold px-6 text-base font-semibold text-text-inverse transition-colors hover:bg-accent-amber";
+const secondary =
+  "inline-flex h-10 items-center rounded-sm border border-border-default bg-bg-elevated px-4 text-sm font-semibold text-text-primary transition-colors hover:border-border-strong";
 
-  return (
-    <div className="flex items-end gap-px h-10 w-36">
-      {Array.from({ length: 10 }, (_, i) => i + 1).map((r) => {
-        const count = byRating.get(r) ?? 0;
-        const pct = (count / maxCount) * 100;
-        return (
-          <div key={r} className="flex-1 flex items-end h-full">
-            <div
-              className="w-full bg-accent-gold rounded-t-sm"
-              style={{ height: `${pct}%`, minHeight: count > 0 ? "3px" : "0px" }}
-            />
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-// ── Main component ────────────────────────────────────────────────────────────
-
-export function AlbumContent({
-  spotifyId,
-  autoLog = false,
-}: {
-  spotifyId: string;
-  autoLog?: boolean;
-}) {
+export function AlbumContent({ spotifyId, autoLog = false }: { spotifyId: string; autoLog?: boolean }) {
   const router = useRouter();
-  const { data: me } = trpc.auth.me.useQuery();
+  const utils = trpc.useUtils();
+  const { data: me, isLoading: meLoading } = trpc.auth.me.useQuery();
+  const { data, isLoading, error } = trpc.catalog.getAlbum.useQuery({ spotifyId });
+  const mine = trpc.entry.getMyAlbumEntry.useQuery({ albumSpotifyId: spotifyId }, { enabled: !!me });
 
-  function handleBack() {
-    if (window.history.length > 1) {
-      router.back();
-    } else {
-      router.push("/");
-    }
-  }
-
-  // Entry editor state
+  // The log editor takes the place of the page's reviews and tracks while it's open.
   const [entry, setEntry] = useState<EntryData | null>(null);
-  const [editorOpen, setEditorOpen] = useState(false);
+  const [justPublished, setJustPublished] = useState(false);
 
-  const { data, isLoading, error } = trpc.catalog.getAlbum.useQuery({
-    spotifyId,
-  });
-
-  const getOrCreateDraft = trpc.entry.getOrCreateDraft.useMutation({
+  const openEditor = trpc.entry.getOrCreateDraft.useMutation({
     onSuccess: (data) => {
+      setJustPublished(false);
       setEntry(data);
-      setEditorOpen(true);
     },
     onError: (err) => toast.error(err.message),
   });
 
-  // Auto-open the editor when navigating from the entry detail "Edit" button
+  function closeEditor() {
+    setEntry(null);
+    // A changed entry shows up on song, artist, profile and feed pages too, so nothing cached is safe to keep.
+    void utils.invalidate();
+    window.scrollTo({ top: 0 });
+    // Drop ?log=1, or a refresh would open the editor again.
+    if (autoLog) router.replace(`/album/${spotifyId}`);
+  }
+
+  // /album/<id>?log=1 opens the editor straight away, once.
+  const autoOpened = useRef(false);
   useEffect(() => {
-    if (autoLog && me && !editorOpen && !getOrCreateDraft.isPending) {
-      getOrCreateDraft.mutate({ albumSpotifyId: spotifyId });
-    }
-  // Only fire once on mount when the user session resolves
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!autoLog || !me || autoOpened.current) return;
+    autoOpened.current = true;
+    openEditor.mutate({ albumSpotifyId: spotifyId });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoLog, me]);
 
   if (isLoading) {
     return (
-      <PageShell>
-        <div className="py-16 text-center text-text-tertiary text-sm">Loading…</div>
+      <PageShell maxWidth="lg">
+        <AlbumSkeleton />
       </PageShell>
     );
   }
 
   if (error || !data) {
     return (
-      <PageShell>
-        <div className="py-16 text-center">
-          <p className="text-text-secondary text-sm">
-            {error ? error.message : "Album not found."}
-          </p>
+      <PageShell maxWidth="lg">
+        <BackButton />
+        <div className="py-20">
+          <h1 className="font-display text-3xl font-bold tracking-[-0.02em]">Couldn’t load this album.</h1>
+          <p className="mt-3 text-text-secondary">The link may be wrong, or something went wrong on our side. Try again in a minute.</p>
         </div>
       </PageShell>
     );
   }
 
-  const { album, artist, tracks, avgRating, ratingCount, distribution } = data;
+  const { album, artist, tracks, avgRating, ratingCount, entryCount, distribution } = data;
   const year = album.releaseDate?.slice(0, 4) ?? null;
+  const spread = Array.from({ length: 10 }, (_, i) => distribution.find((d) => d.rating === i + 1)?.count ?? 0);
+  const logged = mine.data?.status === "published" ? mine.data : null;
 
-  const albumTracks: TrackItem[] = tracks.map(({ track }) => ({
-    id: track.id,
-    spotifyId: track.spotifyId,
-    title: track.title,
-    trackNumber: track.trackNumber,
-    discNumber: track.discNumber,
-    durationMs: track.durationMs,
-  }));
+  // Nothing until we know whether they're logged in and have logged it, so the button never changes under them.
+  const action =
+    meLoading || (me && mine.isLoading) ? (
+      <div className="h-12" />
+    ) : !me ? (
+      <Link href={`/login?from=${encodeURIComponent(`/album/${spotifyId}?log=1`)}`} className={primary}>
+        Log in to log this album
+      </Link>
+    ) : logged ? (
+      <div>
+        {justPublished && (
+          <p role="status" className="mb-4 font-display text-2xl font-bold tracking-[-0.02em]">
+            It’s in your log.
+          </p>
+        )}
+        <p className="text-sm font-medium text-text-secondary">{logged.overallRating !== null ? "Your rating" : "You’ve logged this"}</p>
+        {logged.overallRating !== null && (
+          <div className="mt-1.5 flex items-center gap-2.5 text-lg font-bold text-text-primary">
+            <span aria-hidden="true">
+              <HalfStarRating value={logged.overallRating} readOnly size="md" />
+            </span>
+            {formatRating(logged.overallRating)}
+          </div>
+        )}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {justPublished && (
+            <ShareCardButton
+              entryId={logged.id}
+              albumTitle={album.title}
+              className="inline-flex h-10 items-center gap-2 rounded-sm bg-accent-gold px-4 text-sm font-semibold text-text-inverse transition-colors hover:bg-accent-amber"
+            >
+              Share this rating
+            </ShareCardButton>
+          )}
+          <Link href={`/entry/${logged.id}`} className={secondary}>
+            See your entry
+          </Link>
+          <Button
+            variant="ghost"
+            className="h-10 rounded-sm font-semibold"
+            loading={openEditor.isPending}
+            onClick={() => openEditor.mutate({ albumSpotifyId: spotifyId })}
+          >
+            Edit
+          </Button>
+        </div>
+      </div>
+    ) : (
+      <Button
+        className="h-12 rounded-sm px-6 text-base font-semibold"
+        loading={openEditor.isPending}
+        onClick={() => openEditor.mutate({ albumSpotifyId: spotifyId })}
+      >
+        {mine.data ? "Continue your draft" : "Log this album"}
+      </Button>
+    );
 
   return (
-    <PageShell>
-      <div className="space-y-10">
-        <button
-          onClick={handleBack}
-          className="flex items-center gap-1.5 text-sm text-text-secondary hover:text-accent-gold transition-colors"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back
-        </button>
+    <PageShell maxWidth="lg">
+      <BackButton fallback={`/artist/${artist.spotifyId}`} />
 
-        {/* ── Hero ──────────────────────────────────────────────────────── */}
-        <div className="flex gap-6 sm:gap-8">
-          {/* Cover art */}
-          <div className="flex-shrink-0 w-36 sm:w-52">
-            <div className="aspect-square rounded-lg overflow-hidden bg-bg-elevated shadow-lift">
-              {album.coverUrl ? (
-                <img
-                  src={album.coverUrl}
-                  alt={album.title}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="h-full w-full flex items-center justify-center text-text-tertiary">
-                  <svg
-                    viewBox="0 0 24 24"
-                    className="w-16 h-16"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={1}
-                  >
-                    <circle cx="12" cy="12" r="10" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Metadata + community stats */}
-          <div className="flex-1 min-w-0 space-y-5 pt-1">
-            {/* Title + artist */}
-            <div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold text-text-primary leading-tight">
-                {album.title}
-              </h1>
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-                <Link
-                  href={`/artist/${artist.spotifyId}`}
-                  className="text-text-secondary hover:text-text-primary transition-colors font-medium"
-                >
-                  {artist.name}
-                </Link>
-                {year && <span className="text-text-tertiary">· {year}</span>}
-                {album.albumType !== "album" && (
-                  <span className="text-text-tertiary capitalize">
-                    · {album.albumType}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Community aggregate stats */}
-            <div className="space-y-2">
-              <p className="text-xs uppercase tracking-widest text-text-tertiary font-mono">
-                Community
-              </p>
-              {ratingCount > 0 ? (
-                <div className="flex items-center gap-5 flex-wrap">
-                  <div className="flex items-baseline gap-2">
-                    <span className="font-mono text-2xl font-bold text-accent-gold tabular-nums">
-                      {formatRating(avgRating ?? 0)}
-                    </span>
-                    <span className="text-sm text-text-tertiary">
-                      {formatCount(ratingCount)}{" "}
-                      {ratingCount === 1 ? "rating" : "ratings"}
-                    </span>
-                  </div>
-                  <RatingHistogram distribution={distribution} />
-                </div>
-              ) : (
-                <p className="text-sm text-text-tertiary">No ratings yet. Be the first!</p>
-              )}
-            </div>
-
-            {/* Log button — shown in hero for quick access */}
-            {me && !editorOpen && (
-              <Button
-                variant="primary"
-                size="sm"
-                loading={getOrCreateDraft.isPending}
-                onClick={() =>
-                  getOrCreateDraft.mutate({ albumSpotifyId: spotifyId })
-                }
-              >
-                <BookOpen className="h-3.5 w-3.5 mr-1.5" />
-                Log this album
-              </Button>
-            )}
-            {!me && (
-              <Link
-                href={`/login?from=${encodeURIComponent(`/album/${spotifyId}?log=1`)}`}
-                className="inline-flex items-center h-8 px-3 rounded-sm bg-accent-gold text-text-inverse text-sm font-medium hover:bg-accent-amber transition-colors"
-              >
-                <BookOpen className="h-3.5 w-3.5 mr-1.5" />
-                Log in to log this album
-              </Link>
-            )}
-          </div>
+      <article className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-x-5 pb-16 md:grid-cols-[17rem_minmax(0,1fr)] md:grid-rows-[auto_1fr] md:gap-x-14 lg:grid-cols-[24rem_minmax(0,1fr)]">
+        <div className="aspect-square bg-bg-elevated md:sticky md:top-20 md:row-span-2">
+          {album.coverUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={album.coverUrl} alt={`${album.title} cover`} className="h-full w-full object-cover" />
+          )}
         </div>
 
-        {/* ── Entry editor (opens after clicking Log) ────────────────────── */}
-        {editorOpen && entry && (
-          <section className="rounded-xl border border-border-default bg-bg-surface p-5 sm:p-6">
+        <header className="min-w-0 self-end md:self-start">
+          <h1 className="break-words font-display text-2xl font-extrabold leading-[1.08] tracking-[-0.02em] sm:text-4xl lg:text-5xl">
+            {album.title}
+          </h1>
+          <p className="mt-2 text-text-secondary md:text-lg">
+            <Link href={`/artist/${artist.spotifyId}`} className="font-medium text-text-primary underline-offset-4 hover:underline">
+              {artist.name}
+            </Link>
+            {year && <>, {year}</>}
+            {album.albumType !== "album" && <span className="capitalize">, {album.albumType}</span>}
+          </p>
+        </header>
+
+        <div className="col-span-2 min-w-0 md:col-span-1 md:col-start-2">
+          {entry ? (
             <EntryEditor
               entry={entry}
-              albumTracks={albumTracks}
-              onDelete={() => {
-                setEntry(null);
-                setEditorOpen(false);
+              albumTracks={tracks.map(({ track }) => track)}
+              onClose={closeEditor}
+              onPublished={() => {
+                setJustPublished(true);
+                closeEditor();
               }}
-              onPublishSuccess={(updated) => setEntry(updated)}
-              onUnpublishSuccess={(updated) => setEntry(updated)}
             />
-          </section>
-        )}
+          ) : (
+            <>
+              {ratingCount > 0 && avgRating !== null ? (
+                <div className="mt-7">
+                  <MemberScore avgRating={avgRating} ratingCount={ratingCount} />
+                </div>
+              ) : (
+                entryCount === 0 && <p className="mt-6 text-lg text-text-primary">No one has logged this yet. Be the first.</p>
+              )}
 
-        {/* ── Track list (read-only — rate tracks inside the entry editor) ── */}
-        <section>
-          <h2 className="font-display text-lg font-semibold text-text-primary mb-3">
-            Tracks
-          </h2>
-          <div className="rounded-lg border border-border-default divide-y divide-border-default overflow-hidden">
-            {tracks.map(({ track, avgRating: tAvg }) => (
-              <TrackRow
-                key={track.id}
-                track={track}
-                avgRating={tAvg ?? undefined}
-              />
-            ))}
-          </div>
-        </section>
+              <div className="mt-7">{action}</div>
 
-      </div>
+              {entryCount > 0 && (
+                <section className="mt-12">
+                  <h2 className="mb-4 font-display text-2xl font-bold tracking-[-0.02em]">Ratings and reviews</h2>
+                  <AlbumEntries spotifyId={spotifyId} />
+                </section>
+              )}
+
+              {ratingCount >= MIN_FOR_SPREAD && (
+                <div className="mt-12 max-w-lg">
+                  <RatingSpread spread={spread} min={MIN_FOR_SPREAD} unit="member" heading="How members rated it" />
+                </div>
+              )}
+
+              {tracks.length > 0 && (
+                <section className="mt-12">
+                  <h2 className="mb-2 font-display text-2xl font-bold tracking-[-0.02em]">Tracks</h2>
+                  <AlbumTracklist tracks={tracks} />
+                </section>
+              )}
+            </>
+          )}
+        </div>
+      </article>
     </PageShell>
   );
 }

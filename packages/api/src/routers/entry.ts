@@ -17,7 +17,10 @@ import {
   getEntrySchema,
   getTopRatedSchema,
   getOrCreateDraftSchema,
+  getMyAlbumEntrySchema,
   likeEntrySchema,
+  listAlbumEntriesSchema,
+  listTrackRatingsSchema,
   listUserEntriesSchema,
   publishEntrySchema,
   rateTrackSchema,
@@ -28,6 +31,7 @@ import { protectedProcedure, publicProcedure, router } from "../trpc";
 import { getSpotifyClient } from "../lib/spotify";
 import { upsertAlbum, upsertArtist, upsertTrack } from "./catalog";
 import type { SpotifyTrackSimple } from "../lib/spotify";
+import { publicUserColumns } from "../lib/public-user";
 import { usernameIs } from "../lib/username";
 import { checkContent } from "../lib/moderation";
 
@@ -517,6 +521,99 @@ export const entryRouter = router({
       if (!entry) return null;
 
       return getFullEntry(ctx.db, entry.id);
+    }),
+
+  /** The viewer's own entry for an album, draft or published, or null. */
+  getMyAlbumEntry: protectedProcedure
+    .input(getMyAlbumEntrySchema)
+    .query(async ({ input, ctx }) => {
+      const album = await ctx.db.query.albums.findFirst({
+        where: eq(albums.spotifyId, input.albumSpotifyId),
+        columns: { id: true },
+      });
+      if (!album) return null;
+      const entry = await ctx.db.query.albumEntries.findFirst({
+        where: and(eq(albumEntries.userId, ctx.user.id), eq(albumEntries.albumId, album.id)),
+        columns: { id: true, status: true, overallRating: true },
+      });
+      return entry ?? null;
+    }),
+
+  /** Everyone's published entries for an album: the ones with a review first, then most liked, then newest. */
+  listAlbumEntries: publicProcedure
+    .input(listAlbumEntriesSchema)
+    .query(async ({ input, ctx }) => {
+      const album = await ctx.db.query.albums.findFirst({
+        where: eq(albums.spotifyId, input.albumSpotifyId),
+        columns: { id: true },
+      });
+      if (!album) return { items: [], nextCursor: undefined };
+
+      const offset = input.cursor ?? 0;
+      const viewerId = ctx.session?.user.id ?? null;
+      // entry_likes is named by hand: inside this query Drizzle points every column object at album_entries.
+      const likeCount = sql<number>`(select count(*)::int from entry_likes el where el.entry_id = ${albumEntries.id})`;
+      const rows = await ctx.db.query.albumEntries.findMany({
+        where: and(eq(albumEntries.albumId, album.id), eq(albumEntries.status, "published")),
+        orderBy: [
+          desc(sql`coalesce(${albumEntries.reviewBody}, '') <> ''`),
+          desc(likeCount),
+          desc(albumEntries.publishedAt),
+          desc(albumEntries.id),
+        ],
+        limit: input.limit + 1,
+        offset,
+        columns: { id: true, overallRating: true, reviewBody: true, listenedAt: true, publishedAt: true },
+        extras: {
+          likeCount: likeCount.as("like_count"),
+          isLiked: sql<boolean>`exists (select 1 from entry_likes el where el.entry_id = ${albumEntries.id} and el.user_id = ${viewerId}::text)`.as("is_liked"),
+        },
+        with: { user: { columns: publicUserColumns } },
+      });
+
+      const hasMore = rows.length > input.limit;
+      return {
+        items: hasMore ? rows.slice(0, input.limit) : rows,
+        nextCursor: hasMore ? offset + input.limit : undefined,
+      };
+    }),
+
+  /** Who has rated a track, in published entries, newest first. */
+  listTrackRatings: publicProcedure
+    .input(listTrackRatingsSchema)
+    .query(async ({ input, ctx }) => {
+      const offset = input.cursor ?? 0;
+      const rows = await ctx.db
+        .select({
+          entryId: albumEntries.id,
+          rating: ratings.rating,
+          user: {
+            username: users.username,
+            displayName: users.displayName,
+            avatarUrl: users.avatarUrl,
+            isDayOne: users.isDayOne,
+          },
+        })
+        .from(ratings)
+        .innerJoin(tracks, eq(tracks.id, ratings.targetId))
+        .innerJoin(albumEntries, eq(albumEntries.id, ratings.albumEntryId))
+        .innerJoin(users, eq(users.id, ratings.userId))
+        .where(
+          and(
+            eq(ratings.targetType, "track"),
+            eq(tracks.spotifyId, input.trackSpotifyId),
+            eq(albumEntries.status, "published")
+          )
+        )
+        .orderBy(desc(albumEntries.publishedAt), desc(albumEntries.id))
+        .limit(input.limit + 1)
+        .offset(offset);
+
+      const hasMore = rows.length > input.limit;
+      return {
+        items: hasMore ? rows.slice(0, input.limit) : rows,
+        nextCursor: hasMore ? offset + input.limit : undefined,
+      };
     }),
 
   /**

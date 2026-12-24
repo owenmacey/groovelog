@@ -3,16 +3,17 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Heart, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PageShell } from "@/components/layout/PageShell";
+import { LikeButton } from "@/components/entry/LikeButton";
 import { UserAvatar } from "@/components/social/UserAvatar";
 import { DayOneBadge } from "@/components/social/DayOneBadge";
 import { ScoreBlock, average } from "@/components/landing/EntrySheet";
 import { Button } from "@/components/ui/Button";
 import { ShareCardButton } from "@/components/share/ShareCardDialog";
 import { trpc } from "@/lib/trpc";
-import { cn, formatCount, formatDay } from "@/lib/utils";
+import { formatDay } from "@/lib/utils";
 import { EntrySkeleton } from "./EntrySkeleton";
 import { EntryTracklist } from "./EntryTracklist";
 import { TrackGraph } from "./TrackGraph";
@@ -24,27 +25,6 @@ export function EntryContent({ entryId }: { entryId: string }) {
   const { data: me } = trpc.auth.me.useQuery();
 
   const { data: entry, isLoading, error } = trpc.entry.getEntry.useQuery({ entryId });
-
-  // Like state
-  const [liked, setLiked] = useState<boolean | null>(null);
-  const [likeCount, setLikeCount] = useState<number | null>(null);
-
-  // Initialise local like state once the entry loads
-  const resolvedLiked = liked ?? entry?.isLiked ?? false;
-  const resolvedLikeCount = likeCount ?? entry?.likeCount ?? 0;
-
-  const likeMutation = trpc.entry.like.useMutation({
-    onMutate: () => {
-      const wasLiked = resolvedLiked;
-      setLiked(!wasLiked);
-      setLikeCount(resolvedLikeCount + (wasLiked ? -1 : 1));
-    },
-    onError: () => {
-      setLiked(entry?.isLiked ?? false);
-      setLikeCount(entry?.likeCount ?? 0);
-      toast.error("Failed to update like");
-    },
-  });
 
   // Delete state
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -99,23 +79,7 @@ export function EntryContent({ entryId }: { entryId: string }) {
   const actions = (
     <div className="flex flex-wrap items-center gap-2">
       {isPublished && (
-        <button
-          type="button"
-          aria-pressed={resolvedLiked}
-          aria-label={`Like this entry. ${resolvedLikeCount} ${resolvedLikeCount === 1 ? "like" : "likes"}`}
-          onClick={() => {
-            if (!me) {
-              toast.error("Log in to like entries");
-              return;
-            }
-            likeMutation.mutate({ entryId });
-          }}
-          disabled={likeMutation.isPending}
-          className={cn(action, resolvedLiked && "text-accent-gold")}
-        >
-          <Heart className="h-4 w-4" fill={resolvedLiked ? "currentColor" : "none"} aria-hidden />
-          {resolvedLikeCount > 0 ? <span className="tabular-nums">{formatCount(resolvedLikeCount)}</span> : "Like"}
-        </button>
+        <LikeButton entryId={entryId} isLiked={entry.isLiked} likeCount={entry.likeCount} by={user.displayName} />
       )}
       {isPublished && <ShareCardButton entryId={entryId} albumTitle={album.title} className={action} />}
       {isOwner && (

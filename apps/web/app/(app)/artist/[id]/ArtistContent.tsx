@@ -1,140 +1,100 @@
 "use client";
 
-import { PageShell } from "@/components/layout/PageShell";
 import { AlbumCard } from "@/components/catalog/AlbumCard";
+import { BackButton } from "@/components/layout/BackButton";
+import { PageShell } from "@/components/layout/PageShell";
 import { Button } from "@/components/ui/Button";
 import { trpc } from "@/lib/trpc";
 import { formatCount } from "@/lib/utils";
+import { ArtistSkeleton, CoverGridSkeleton } from "./ArtistSkeleton";
 
 export function ArtistContent({ spotifyId }: { spotifyId: string }) {
-  const { data: artistData, isLoading: artistLoading, error: artistError } =
-    trpc.catalog.getArtist.useQuery({ spotifyId });
+  const { data, isLoading, error } = trpc.catalog.getArtist.useQuery({ spotifyId });
 
-  const albumsQuery = trpc.catalog.getArtistAlbums.useInfiniteQuery(
-    { spotifyId },
-    { getNextPageParam: (lastPage) => lastPage.nextCursor }
-  );
-
-  if (artistLoading) {
+  if (isLoading) {
     return (
-      <PageShell>
-        <div className="py-16 text-center text-text-tertiary text-sm">Loading…</div>
+      <PageShell maxWidth="lg">
+        <ArtistSkeleton />
       </PageShell>
     );
   }
 
-  if (artistError || !artistData) {
+  if (error || !data) {
     return (
-      <PageShell>
-        <div className="py-16 text-center">
-          <p className="text-text-secondary text-sm">
-            {artistError ? artistError.message : "Artist not found."}
-          </p>
+      <PageShell maxWidth="lg">
+        <BackButton />
+        <div className="py-20">
+          <h1 className="font-display text-3xl font-bold tracking-[-0.02em]">Couldn’t load this artist.</h1>
+          <p className="mt-3 text-text-secondary">The link may be wrong, or something went wrong on our side. Try again in a minute.</p>
         </div>
       </PageShell>
     );
   }
 
-  const { artist, followerCount } = artistData;
-  const allAlbums = albumsQuery.data?.pages.flatMap((p) => p.albums) ?? [];
-  const total = albumsQuery.data?.pages[0]?.total ?? 0;
+  const { artist, followerCount } = data;
 
   return (
-    <PageShell>
-      <div className="space-y-10">
-        {/* ── Artist header ──────────────────────────────────────────────── */}
-        <div className="flex gap-6 items-start">
-          <div className="flex-shrink-0">
-            <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-full overflow-hidden bg-bg-elevated border border-border-default flex items-center justify-center text-4xl font-display font-bold text-text-tertiary">
-              {artist.imageUrl ? (
-                <img
-                  src={artist.imageUrl}
-                  alt={artist.name}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                artist.name.charAt(0)
-              )}
-            </div>
-          </div>
-
-          <div className="flex-1 min-w-0 space-y-3 pt-2">
-            <h1 className="font-display text-3xl font-bold text-text-primary leading-tight">
-              {artist.name}
-            </h1>
-
-            {followerCount != null && (
-              <p className="text-sm text-text-secondary">
-                <span className="font-mono font-medium text-text-primary">
-                  {formatCount(followerCount)}
-                </span>{" "}
-                followers on Spotify
-              </p>
-            )}
-
-            {artist.genres.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {artist.genres.slice(0, 6).map((genre) => (
-                  <span
-                    key={genre}
-                    className="rounded-full bg-bg-elevated border border-border-default px-2.5 py-0.5 text-xs text-text-secondary capitalize"
-                  >
-                    {genre}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* ── Discography ────────────────────────────────────────────────── */}
-        {albumsQuery.isLoading ? (
-          <div className="py-8 text-center text-text-tertiary text-sm">
-            Loading albums…
-          </div>
-        ) : allAlbums.length > 0 ? (
-          <section>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="font-display text-lg font-semibold text-text-primary">
-                Discography
-              </h2>
-              <span className="text-sm text-text-tertiary tabular-nums">
-                Showing {allAlbums.length} of {total}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-              {allAlbums.map(({ album, avgRating, ratingCount, userRating }) => (
-                <AlbumCard
-                  key={album.id}
-                  album={album}
-                  artist={artist}
-                  avgRating={avgRating}
-                  ratingCount={ratingCount}
-                  userRating={userRating}
-                />
-              ))}
-            </div>
-
-            {albumsQuery.hasNextPage && (
-              <div className="flex justify-center mt-6">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  loading={albumsQuery.isFetchingNextPage}
-                  onClick={() => void albumsQuery.fetchNextPage()}
-                >
-                  Load more
-                </Button>
-              </div>
-            )}
-          </section>
-        ) : (
-          <p className="text-sm text-text-tertiary text-center py-8">
-            No releases found for this artist.
-          </p>
+    <PageShell maxWidth="lg">
+      <BackButton />
+      <header className="flex items-end gap-5 md:gap-10">
+        {artist.imageUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={artist.imageUrl} alt="" className="aspect-square w-32 shrink-0 bg-bg-elevated object-cover sm:w-52 lg:w-64" />
         )}
+        <div className="min-w-0">
+          <h1 className="break-words font-display text-3xl font-extrabold leading-[1.05] tracking-[-0.02em] sm:text-5xl lg:text-6xl">
+            {artist.name}
+          </h1>
+          {artist.genres.length > 0 && (
+            <p className="mt-3 text-text-secondary first-letter:uppercase md:text-lg">{artist.genres.slice(0, 3).join(", ")}</p>
+          )}
+          {!!followerCount && <p className="mt-1 text-sm text-text-secondary">{formatCount(followerCount)} followers on Spotify</p>}
+        </div>
+      </header>
+
+      <div className="space-y-16 pb-16 pt-14">
+        <Releases spotifyId={spotifyId} kind="album" heading="Albums" />
+        <Releases spotifyId={spotifyId} kind="single" heading="Singles and EPs" />
       </div>
     </PageShell>
+  );
+}
+
+function Releases({ spotifyId, kind, heading }: { spotifyId: string; kind: "album" | "single"; heading: string }) {
+  const query = trpc.catalog.getArtistAlbums.useInfiniteQuery(
+    { spotifyId, kind },
+    { getNextPageParam: (page) => page.nextCursor }
+  );
+  const releases = query.data?.pages.flatMap((p) => p.albums) ?? [];
+
+  if (query.isSuccess && releases.length === 0) return null;
+
+  return (
+    <section>
+      <h2 className="mb-5 font-display text-2xl font-bold tracking-[-0.02em]">{heading}</h2>
+      {query.isLoading ? (
+        <CoverGridSkeleton />
+      ) : releases.length === 0 ? (
+        <p className="text-text-secondary">Couldn’t load these. Try again in a minute.</p>
+      ) : (
+        <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-5 lg:gap-x-5">
+          {releases.map(({ album, ...rating }) => (
+            <li key={album.id} className="min-w-0">
+              <AlbumCard album={album} {...rating} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {query.hasNextPage && (
+        <Button
+          variant="secondary"
+          className="mt-8 h-10 rounded-sm font-semibold"
+          loading={query.isFetchingNextPage}
+          onClick={() => void query.fetchNextPage()}
+        >
+          Show more
+        </Button>
+      )}
+    </section>
   );
 }

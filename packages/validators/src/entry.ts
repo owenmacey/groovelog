@@ -36,6 +36,22 @@ export const listUserEntriesSchema = z.object({
   limit: z.number().int().min(1).max(50).default(20),
 });
 
+export const getMyAlbumEntrySchema = z.object({ albumSpotifyId: z.string().min(1) });
+
+export const listAlbumEntriesSchema = z.object({
+  albumSpotifyId: z.string().min(1),
+  /** How many entries to skip. */
+  cursor: z.number().int().min(0).optional(),
+  limit: z.number().int().min(1).max(50).default(5),
+});
+
+export const listTrackRatingsSchema = z.object({
+  trackSpotifyId: z.string().min(1),
+  /** How many ratings to skip. */
+  cursor: z.number().int().min(0).optional(),
+  limit: z.number().int().min(1).max(50).default(10),
+});
+
 export const getTopRatedSchema = z.object({ username: z.string().min(1) });
 
 export const likeEntrySchema = z.object({ entryId: z.string().min(1) });

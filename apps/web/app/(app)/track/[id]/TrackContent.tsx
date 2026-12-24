@@ -1,225 +1,140 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ArrowLeft, BookOpen } from "lucide-react";
+import { MemberScore } from "@/components/catalog/MemberScore";
+import { BackButton } from "@/components/layout/BackButton";
 import { PageShell } from "@/components/layout/PageShell";
 import { HalfStarRating } from "@/components/rating/HalfStarRating";
 import { trpc } from "@/lib/trpc";
-import { formatRating, formatCount, formatDurationMs } from "@/lib/utils";
+import { formatDurationMs, formatRating } from "@/lib/utils";
+import { TrackRaters } from "./TrackRaters";
+import { TrackSkeleton } from "./TrackSkeleton";
 
-// ── Rating histogram (bars 1–10) ──────────────────────────────────────────────
-
-function RatingHistogram({
-  distribution,
-}: {
-  distribution: { rating: number; count: number }[];
-}) {
-  const byRating = new Map(distribution.map((d) => [d.rating, d.count]));
-  const maxCount = Math.max(...Array.from(byRating.values()), 1);
-
-  return (
-    <div className="flex items-end gap-px h-10 w-36">
-      {Array.from({ length: 10 }, (_, i) => i + 1).map((r) => {
-        const count = byRating.get(r) ?? 0;
-        const pct = (count / maxCount) * 100;
-        return (
-          <div key={r} className="flex-1 flex items-end h-full">
-            <div
-              className="w-full bg-accent-gold rounded-t-sm"
-              style={{ height: `${pct}%`, minHeight: count > 0 ? "3px" : "0px" }}
-            />
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-// ── Main component ────────────────────────────────────────────────────────────
+const primary =
+  "inline-flex h-12 items-center rounded-sm bg-accent-gold px-6 text-base font-semibold text-text-inverse transition-colors hover:bg-accent-amber";
+const secondary =
+  "mt-3 inline-flex h-10 items-center rounded-sm border border-border-default bg-bg-elevated px-4 text-sm font-semibold text-text-primary transition-colors hover:border-border-strong";
 
 export function TrackContent({ spotifyId }: { spotifyId: string }) {
-  const router = useRouter();
-  const { data: me } = trpc.auth.me.useQuery();
-
-  function handleBack() {
-    if (window.history.length > 1) {
-      router.back();
-    } else {
-      router.push("/");
-    }
-  }
-
+  const { data: me, isLoading: meLoading } = trpc.auth.me.useQuery();
   const { data, isLoading, error } = trpc.catalog.getTrack.useQuery({ spotifyId });
-
-  // Check if the logged-in user has a published entry for this track's album
-  const albumEntryQuery = trpc.entry.getEntryByUserAndAlbum.useQuery(
-    {
-      username: me?.username ?? "",
-      albumSpotifyId: data?.album.spotifyId ?? "",
-    },
-    { enabled: !!me && !!data?.album.spotifyId }
-  );
+  const albumSpotifyId = data?.album.spotifyId ?? "";
+  const mine = trpc.entry.getMyAlbumEntry.useQuery({ albumSpotifyId }, { enabled: !!me && !!albumSpotifyId });
 
   if (isLoading) {
     return (
-      <PageShell>
-        <div className="py-16 text-center text-text-tertiary text-sm">Loading…</div>
+      <PageShell maxWidth="lg">
+        <TrackSkeleton />
       </PageShell>
     );
   }
 
   if (error || !data) {
     return (
-      <PageShell>
-        <div className="py-16 text-center">
-          <p className="text-text-secondary text-sm">Track not found.</p>
+      <PageShell maxWidth="lg">
+        <BackButton />
+        <div className="py-20">
+          <h1 className="font-display text-3xl font-bold tracking-[-0.02em]">Couldn’t load this song.</h1>
+          <p className="mt-3 text-text-secondary">The link may be wrong, or something went wrong on our side. Try again in a minute.</p>
         </div>
       </PageShell>
     );
   }
 
-  const { track, album, artist, avgRating, ratingCount, distribution } = data;
+  const { track, album, artist, avgRating, ratingCount, userRating } = data;
   const year = album.releaseDate?.slice(0, 4) ?? null;
-  const inLog = albumEntryQuery.data ?? null;
-  const logRating = inLog?.trackRatings.find((r) => r.track.id === track.id)?.rating ?? null;
+  const logged = mine.data?.status === "published" ? mine.data : null;
+  // Songs are rated as part of logging their album.
   const logHref = `/album/${album.spotifyId}?log=1`;
 
-  return (
-    <PageShell>
-      <div className="space-y-10">
-        <button
-          onClick={handleBack}
-          className="flex items-center gap-1.5 text-sm text-text-secondary hover:text-accent-gold transition-colors"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back
-        </button>
-
-        {/* ── Hero ──────────────────────────────────────────────────────── */}
-        <div className="flex gap-6 sm:gap-8">
-          <div className="flex-shrink-0 w-28 sm:w-40">
-            <Link href={`/album/${album.spotifyId}`} className="block">
-              <div className="aspect-square rounded-lg overflow-hidden bg-bg-elevated shadow-lift">
-                {album.coverUrl ? (
-                  <img
-                    src={album.coverUrl}
-                    alt={album.title}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="h-full w-full flex items-center justify-center text-text-tertiary">
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="w-12 h-12"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth={1}
-                    >
-                      <circle cx="12" cy="12" r="10" />
-                      <circle cx="12" cy="12" r="3" />
-                    </svg>
-                  </div>
-                )}
-              </div>
-            </Link>
+  const action =
+    meLoading || (me && mine.isLoading) ? (
+      <div className="h-12" />
+    ) : !me ? (
+      <Link href={`/login?from=${encodeURIComponent(logHref)}`} className={primary}>
+        Log in to rate this on the album
+      </Link>
+    ) : !logged ? (
+      <Link href={logHref} className={primary}>
+        {mine.data ? "Continue your draft" : "Rate this on the album"}
+      </Link>
+    ) : (
+      <div>
+        <p className="text-sm font-medium text-text-secondary">Your rating</p>
+        {userRating !== null ? (
+          <div className="mt-1.5 flex items-center gap-2.5 text-lg font-bold text-text-primary">
+            <span aria-hidden="true">
+              <HalfStarRating value={userRating} readOnly size="md" />
+            </span>
+            {formatRating(userRating)}
           </div>
-
-          <div className="flex-1 min-w-0 space-y-5 pt-1">
-            {/* Title + artist + album */}
-            <div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold text-text-primary leading-tight">
-                {track.title}
-              </h1>
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-                <Link
-                  href={`/artist/${artist.spotifyId}`}
-                  className="text-text-secondary hover:text-text-primary transition-colors font-medium"
-                >
-                  {artist.name}
-                </Link>
-                <span className="text-text-tertiary">·</span>
-                <Link
-                  href={`/album/${album.spotifyId}`}
-                  className="text-text-secondary hover:text-text-primary transition-colors"
-                >
-                  {album.title}
-                </Link>
-                {year && <span className="text-text-tertiary">· {year}</span>}
-                <span className="text-text-tertiary">
-                  · {formatDurationMs(track.durationMs)}
-                </span>
-              </div>
-            </div>
-
-            {/* Songs are rated as part of logging their album. */}
-            {inLog ? (
-              <div className="space-y-1.5">
-                <p className="text-xs uppercase tracking-widest text-text-tertiary font-mono">
-                  Your rating
-                </p>
-                {logRating !== null ? (
-                  <HalfStarRating value={logRating} readOnly size="lg" showLabel />
-                ) : (
-                  <p className="text-sm text-text-secondary">You haven’t rated this one.</p>
-                )}
-                <Link
-                  href={`/entry/${inLog.id}`}
-                  className="flex w-fit items-center gap-1.5 text-sm text-accent-gold hover:text-accent-amber transition-colors"
-                >
-                  <BookOpen className="h-3.5 w-3.5" />
-                  See your entry for {album.title}
-                </Link>
-              </div>
-            ) : (
-              <Link
-                href={me ? logHref : `/login?from=${encodeURIComponent(logHref)}`}
-                className="inline-flex items-center justify-center h-9 px-4 text-sm font-medium rounded-sm bg-accent-gold text-text-inverse hover:bg-accent-amber transition-colors"
-              >
-                {me ? "Rate this on the album" : "Log in to rate this on the album"}
-              </Link>
-            )}
-
-            {/* Community stats */}
-            <div className="space-y-2">
-              <p className="text-xs uppercase tracking-widest text-text-tertiary font-mono">
-                Community
-              </p>
-              {ratingCount > 0 ? (
-                <div className="flex items-center gap-5 flex-wrap">
-                  <div className="flex items-baseline gap-2">
-                    <span className="font-mono text-2xl font-bold text-accent-gold tabular-nums">
-                      {formatRating(avgRating ?? 0)}
-                    </span>
-                    <span className="text-sm text-text-tertiary">
-                      {formatCount(ratingCount)}{" "}
-                      {ratingCount === 1 ? "rating" : "ratings"}
-                    </span>
-                  </div>
-                  <RatingHistogram distribution={distribution} />
-                </div>
-              ) : (
-                <p className="text-sm text-text-tertiary">No one has rated this yet.</p>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* ── Audio preview ─────────────────────────────────────────────── */}
-        {track.previewUrl && (
-          <section>
-            <h2 className="font-display text-lg font-semibold text-text-primary mb-3">
-              Preview
-            </h2>
-            <div
-              className="rounded-lg bg-bg-surface border border-border-default p-4"
-              style={{ colorScheme: "dark" }}
-            >
-              <audio controls src={track.previewUrl} className="w-full h-10" />
-            </div>
-          </section>
+        ) : (
+          <p className="mt-1 text-text-primary">You logged the album but didn’t rate this one.</p>
+        )}
+        {userRating !== null ? (
+          <Link href={`/entry/${logged.id}`} className={secondary}>
+            See your entry
+          </Link>
+        ) : (
+          <Link href={logHref} className={secondary}>
+            Rate it
+          </Link>
         )}
       </div>
+    );
+
+  return (
+    <PageShell maxWidth="lg">
+      <BackButton fallback={`/album/${album.spotifyId}`} />
+
+      <article className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-x-5 pb-16 md:grid-cols-[17rem_minmax(0,1fr)] md:grid-rows-[auto_1fr] md:gap-x-14 lg:grid-cols-[20rem_minmax(0,1fr)]">
+        <Link href={`/album/${album.spotifyId}`} className="block aspect-square bg-bg-elevated md:sticky md:top-20 md:row-span-2">
+          {album.coverUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={album.coverUrl} alt={`${album.title} cover`} className="h-full w-full object-cover" />
+          )}
+        </Link>
+
+        <header className="min-w-0 self-end md:self-start">
+          <p className="text-sm text-text-secondary">Song, {formatDurationMs(track.durationMs)}</p>
+          <h1 className="mt-1 break-words font-display text-2xl font-extrabold leading-[1.08] tracking-[-0.02em] sm:text-4xl lg:text-5xl">
+            {track.title}
+          </h1>
+          <p className="mt-2 text-text-secondary md:text-lg">
+            <Link href={`/artist/${artist.spotifyId}`} className="font-medium text-text-primary underline-offset-4 hover:underline">
+              {artist.name}
+            </Link>
+            , from{" "}
+            <Link href={`/album/${album.spotifyId}`} className="font-medium text-text-primary underline-offset-4 hover:underline">
+              {album.title}
+            </Link>
+            {year && <> ({year})</>}
+          </p>
+        </header>
+
+        <div className="col-span-2 mt-7 min-w-0 md:col-span-1 md:col-start-2">
+          {avgRating !== null ? (
+            <MemberScore avgRating={avgRating} ratingCount={ratingCount} />
+          ) : (
+            <p className="text-lg text-text-primary">No one has rated this song yet.</p>
+          )}
+          <div className="mt-7">{action}</div>
+
+          {track.previewUrl && (
+            <section className="mt-12">
+              <h2 className="mb-4 font-display text-2xl font-bold tracking-[-0.02em]">Preview</h2>
+              <audio controls src={track.previewUrl} className="h-10 w-full [color-scheme:dark]" />
+            </section>
+          )}
+
+          {ratingCount > 0 && (
+            <section className="mt-12">
+              <h2 className="mb-4 font-display text-2xl font-bold tracking-[-0.02em]">Who rated it</h2>
+              <TrackRaters spotifyId={spotifyId} />
+            </section>
+          )}
+        </div>
+      </article>
     </PageShell>
   );
 }

@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { eq, and, inArray, desc, gte, sql } from "drizzle-orm";
-import { artists, albums, tracks, ratings } from "@groovelog/db";
+import { artists, albums, tracks, albumEntries } from "@groovelog/db";
 import type { DB } from "@groovelog/db";
-import { router, publicProcedure, protectedProcedure } from "../trpc";
+import { router, publicProcedure } from "../trpc";
+import { NO_RATINGS, getRatingDistribution, getRatingStats, getUserRatings } from "../lib/community";
 import {
   getSpotifyClient,
   getBestImage,
@@ -115,44 +116,23 @@ export async function upsertTrack(
   return row;
 }
 
-async function getRatingStats(
-  ctx: { db: DB },
-  targetType: "album" | "track",
-  targetId: string
-) {
-  const [stats] = await ctx.db
-    .select({
-      avgRating: sql<number>`ROUND(AVG(${ratings.rating})::numeric, 2)`,
-      count: sql<number>`COUNT(*)::int`,
-    })
-    .from(ratings)
-    .where(
-      and(
-        eq(ratings.targetType, targetType),
-        eq(ratings.targetId, targetId)
-      )
-    );
-
-  return {
-    avgRating: stats?.avgRating ?? null,
-    ratingCount: stats?.count ?? 0,
-  };
-}
-
-async function getUserRatingForTarget(
+/** Adds members' ratings, and the viewer's own, to a list of catalog rows. */
+async function withRatings<T>(
   ctx: { db: DB; session: { user: { id: string } } | null },
-  targetType: "album" | "track",
-  targetId: string
-): Promise<number | null> {
-  if (!ctx.session?.user) return null;
-  const row = await ctx.db.query.ratings.findFirst({
-    where: and(
-      eq(ratings.userId, ctx.session.user.id),
-      eq(ratings.targetType, targetType),
-      eq(ratings.targetId, targetId)
-    ),
-  });
-  return row?.rating ?? null;
+  type: "album" | "track",
+  rows: T[],
+  idOf: (row: T) => string
+) {
+  const ids = rows.map(idOf);
+  const [stats, own] = await Promise.all([
+    getRatingStats(ctx.db, type, ids),
+    getUserRatings(ctx.db, ctx.session?.user.id, type, ids),
+  ]);
+  return rows.map((row) => ({
+    ...row,
+    ...(stats.get(idOf(row)) ?? NO_RATINGS),
+    userRating: own.get(idOf(row)) ?? null,
+  }));
 }
 
 // ─── Router ───────────────────────────────────────────────────────────────────
@@ -174,18 +154,12 @@ export const catalogRouter = router({
       const albumResults: Array<{
         album: typeof albums.$inferSelect;
         artist: typeof artists.$inferSelect;
-        avgRating: number | null;
-        ratingCount: number;
-        userRating: number | null;
       }> = [];
 
       const trackResults: Array<{
         track: typeof tracks.$inferSelect;
         album: typeof albums.$inferSelect;
         artist: typeof artists.$inferSelect;
-        avgRating: number | null;
-        ratingCount: number;
-        userRating: number | null;
       }> = [];
 
       const artistResults: Array<typeof artists.$inferSelect> = [];
@@ -198,9 +172,7 @@ export const catalogRouter = router({
           if (!primaryArtist) continue;
           const artist = await upsertArtist(ctx, primaryArtist);
           const album = await upsertAlbum(ctx, spotifyAlbum, artist.id);
-          const stats = await getRatingStats(ctx, "album", album.id);
-          const userRating = await getUserRatingForTarget(ctx, "album", album.id);
-          albumResults.push({ album, artist, ...stats, userRating });
+          albumResults.push({ album, artist });
         }
       } else if (input.type === "track") {
         total = searchResult.tracks?.total ?? 0;
@@ -210,9 +182,7 @@ export const catalogRouter = router({
           const artist = await upsertArtist(ctx, primaryArtist);
           const album = await upsertAlbum(ctx, spotifyTrack.album, artist.id);
           const track = await upsertTrack(ctx, spotifyTrack, album.id, artist.id);
-          const stats = await getRatingStats(ctx, "track", track.id);
-          const userRating = await getUserRatingForTarget(ctx, "track", track.id);
-          trackResults.push({ track, album, artist, ...stats, userRating });
+          trackResults.push({ track, album, artist });
         }
       } else {
         total = searchResult.artists?.total ?? 0;
@@ -229,8 +199,8 @@ export const catalogRouter = router({
 
       const nextOffset = offset + 10;
       return {
-        albums: albumResults,
-        tracks: trackResults,
+        albums: await withRatings(ctx, "album", albumResults, (r) => r.album.id),
+        tracks: await withRatings(ctx, "track", trackResults, (r) => r.track.id),
         artists: artistResults,
         total,
         nextCursor: nextOffset < total ? nextOffset : undefined,
@@ -269,37 +239,21 @@ export const catalogRouter = router({
           album.id,
           trackArtist.id === primaryArtist.id ? artist.id : (await upsertArtist(ctx, trackArtist)).id
         );
-        const stats = await getRatingStats(ctx, "track", track.id);
-        const userRating = await getUserRatingForTarget(ctx, "track", track.id);
-        trackRows.push({ track, ...stats, userRating });
+        trackRows.push({ track });
       }
 
-      const stats = await getRatingStats(ctx, "album", album.id);
-      const userRating = await getUserRatingForTarget(ctx, "album", album.id);
+      const [rated, ratedTracks, distribution, [entries]] = await Promise.all([
+        withRatings(ctx, "album", [{ album, artist }], (r) => r.album.id),
+        withRatings(ctx, "track", trackRows, (r) => r.track.id),
+        getRatingDistribution(ctx.db, "album", album.id),
+        // Counted apart from ratings: a few old entries were published without one.
+        ctx.db
+          .select({ count: sql<number>`COUNT(*)::int` })
+          .from(albumEntries)
+          .where(and(eq(albumEntries.albumId, album.id), eq(albumEntries.status, "published"))),
+      ]);
 
-      // Rating distribution (1-10)
-      const distribution = await ctx.db
-        .select({
-          rating: ratings.rating,
-          count: sql<number>`COUNT(*)::int`,
-        })
-        .from(ratings)
-        .where(
-          and(
-            eq(ratings.targetType, "album"),
-            eq(ratings.targetId, album.id)
-          )
-        )
-        .groupBy(ratings.rating);
-
-      return {
-        album,
-        artist,
-        tracks: trackRows,
-        ...stats,
-        userRating,
-        distribution,
-      };
+      return { ...rated[0]!, tracks: ratedTracks, distribution, entryCount: entries?.count ?? 0 };
     }),
 
   getTrack: publicProcedure
@@ -320,24 +274,12 @@ export const catalogRouter = router({
       const album = await upsertAlbum(ctx, spotifyTrack.album, artist.id);
       const track = await upsertTrack(ctx, spotifyTrack, album.id, artist.id);
 
-      const stats = await getRatingStats(ctx, "track", track.id);
-      const userRating = await getUserRatingForTarget(ctx, "track", track.id);
+      const [rated, distribution] = await Promise.all([
+        withRatings(ctx, "track", [{ track, album, artist }], (r) => r.track.id),
+        getRatingDistribution(ctx.db, "track", track.id),
+      ]);
 
-      const distribution = await ctx.db
-        .select({
-          rating: ratings.rating,
-          count: sql<number>`COUNT(*)::int`,
-        })
-        .from(ratings)
-        .where(
-          and(
-            eq(ratings.targetType, "track"),
-            eq(ratings.targetId, track.id)
-          )
-        )
-        .groupBy(ratings.rating);
-
-      return { track, album, artist, ...stats, userRating, distribution };
+      return { ...rated[0]!, distribution };
     }),
 
   getArtist: publicProcedure
@@ -353,7 +295,9 @@ export const catalogRouter = router({
     .input(
       z.object({
         spotifyId: z.string().min(1),
-        limit: z.number().default(10),
+        /** Spotify files EPs under singles. */
+        kind: z.enum(["album", "single"]).default("album"),
+        limit: z.number().int().min(1).max(10).default(10),
         cursor: z.number().optional(), // offset into Spotify's results
       })
     )
@@ -368,20 +312,19 @@ export const catalogRouter = router({
       const { items: spotifyAlbums, total } = await spotify.getArtistAlbums(
         input.spotifyId,
         offset,
-        limit
+        limit,
+        input.kind
       );
 
       const albumResults = [];
       for (const spotifyAlbum of spotifyAlbums) {
         const album = await upsertAlbum(ctx, spotifyAlbum, artist.id);
-        const stats = await getRatingStats(ctx, "album", album.id);
-        const userRating = await getUserRatingForTarget(ctx, "album", album.id);
-        albumResults.push({ album, ...stats, userRating });
+        albumResults.push({ album });
       }
 
       const nextOffset = offset + limit;
       return {
-        albums: albumResults,
+        albums: await withRatings(ctx, "album", albumResults, (r) => r.album.id),
         total,
         nextCursor: nextOffset < total ? nextOffset : undefined,
       };
@@ -390,25 +333,15 @@ export const catalogRouter = router({
   getTrending: publicProcedure.query(async ({ ctx }) => {
     const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
-    const trendingAlbumIds = await ctx.db
-      .select({
-        targetId: ratings.targetId,
-        count: sql<number>`COUNT(*)::int`,
-      })
-      .from(ratings)
-      .where(
-        and(
-          eq(ratings.targetType, "album"),
-          gte(ratings.createdAt, sevenDaysAgo)
-        )
-      )
-      .groupBy(ratings.targetId)
+    const mostLogged = await ctx.db
+      .select({ albumId: albumEntries.albumId })
+      .from(albumEntries)
+      .where(and(eq(albumEntries.status, "published"), gte(albumEntries.publishedAt, sevenDaysAgo)))
+      .groupBy(albumEntries.albumId)
       .orderBy(desc(sql`COUNT(*)`))
       .limit(10);
 
-    const albumIds = trendingAlbumIds
-      .map((r) => r.targetId)
-      .filter((id): id is string => Boolean(id));
+    const albumIds = mostLogged.map((r) => r.albumId);
 
     if (albumIds.length === 0) return { albums: [] };
 

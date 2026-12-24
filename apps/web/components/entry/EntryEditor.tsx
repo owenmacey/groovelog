@@ -1,454 +1,318 @@
 "use client";
 
-import { useState, useRef, useCallback, useEffect } from "react";
-import { Music, Calendar, ChevronDown, ChevronUp } from "lucide-react";
+import { useRef, useState } from "react";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@groovelog/api";
-import { toast } from "sonner";
-import { trpc } from "@/lib/trpc";
+import { ScoreBlock, average } from "@/components/landing/EntrySheet";
 import { HalfStarRating } from "@/components/rating/HalfStarRating";
 import { Button } from "@/components/ui/Button";
-import { cn, formatRating } from "@/lib/utils";
+import { trpc } from "@/lib/trpc";
 import { AutoSaveIndicator, type SaveStatus } from "./AutoSaveIndicator";
-import { EntryPreviewModal } from "./EntryPreviewModal";
 import { TrackRatingsList, type TrackItem } from "./TrackRatingsList";
 
-type RouterOutputs = inferRouterOutputs<AppRouter>;
-export type EntryData = NonNullable<RouterOutputs["entry"]["getOrCreateDraft"]>;
+export type EntryData = NonNullable<inferRouterOutputs<AppRouter>["entry"]["getOrCreateDraft"]>;
 
-interface EntryEditorProps {
+const MAX_REVIEW = 2000;
+const AUTOSAVE_MS = 1000;
+const field =
+  "rounded-sm border border-border-default bg-bg-elevated text-[15px] text-text-primary transition-colors hover:border-border-strong focus:border-border-accent focus:outline-none focus:ring-2 focus:ring-accent-gold";
+
+const messageFrom = (err: unknown) => (err instanceof Error && err.message ? err.message : "That didn’t save. Try again in a minute.");
+
+/**
+ * Where a member logs an album: overall rating, tracks, a few words and the day they listened.
+ * Sits inside the album page, which already shows the cover and title. Everything saves as they go.
+ */
+export function EntryEditor({
+  entry,
+  albumTracks,
+  onClose,
+  onPublished,
+}: {
   entry: EntryData;
   albumTracks: TrackItem[];
-  onDelete?: () => void;
-  onPublishSuccess?: (entry: EntryData) => void;
-  onUnpublishSuccess?: (entry: EntryData) => void;
-}
+  /** Called once everything is saved, or after the entry is unpublished or deleted. */
+  onClose: () => void;
+  onPublished: () => void;
+}) {
+  const isPublished = entry.status === "published";
 
-export function EntryEditor({
-  entry: initialEntry,
-  albumTracks,
-  onDelete,
-  onPublishSuccess,
-  onUnpublishSuccess,
-}: EntryEditorProps) {
-  // ─── Core state ────────────────────────────────────────────────────────────
-  const [entry, setEntry] = useState(initialEntry);
-  const [localRating, setLocalRating] = useState<number | null>(initialEntry.overallRating);
-  const [localReview, setLocalReview] = useState(initialEntry.reviewBody ?? "");
-  const [localDate, setLocalDate] = useState(initialEntry.listenedAt ?? "");
-
-  // Track ratings: spotifyId → raw value (1–10)
-  const [localTrackRatings, setLocalTrackRatings] = useState<Map<string, number>>(
-    () => new Map(initialEntry.trackRatings.map((r) => [r.track.spotifyId, r.rating]))
+  const [details, setDetails] = useState({
+    overallRating: entry.overallRating,
+    reviewBody: entry.reviewBody ?? "",
+    listenedAt: entry.listenedAt ?? "",
+  });
+  const [trackRatings, setTrackRatings] = useState(
+    () => new Map(entry.trackRatings.map((r) => [r.track.spotifyId, r.rating]))
   );
-  const [savingTrackId, setSavingTrackId] = useState<string | null>(null);
+  const [status, setStatus] = useState<SaveStatus>("idle");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"close" | "publish" | "unpublish" | "delete" | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
-  // Auto-save
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
-  const [savedAt, setSavedAt] = useState<Date | null>(null);
-  const pendingSaveRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingValuesRef = useRef({
-    overallRating: initialEntry.overallRating,
-    reviewBody: initialEntry.reviewBody ?? "",
-    listenedAt: initialEntry.listenedAt ?? "",
-  });
+  const updateDraft = trpc.entry.updateDraft.useMutation();
+  const rateTrack = trpc.entry.rateTrack.useMutation();
+  const publish = trpc.entry.publish.useMutation();
+  const unpublish = trpc.entry.unpublish.useMutation();
+  const deleteEntry = trpc.entry.delete.useMutation();
 
-  // UI state
-  const [showPreview, setShowPreview] = useState(false);
-  const [isUnpublishing, setIsUnpublishing] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [showTrackRatings, setShowTrackRatings] = useState(albumTracks.length <= 15);
+  // Saves run one at a time, in order, so a slow one can't undo a later change.
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const waiting = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latest = useRef(details);
+  const unsaved = useRef(false);
+  const failed = useRef(false);
+  const savedTracks = useRef(new Map(trackRatings));
 
-  // Auto-expanding textarea
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
-  }, [localReview]);
+  function enqueue(save: () => Promise<unknown>, onFail?: () => void) {
+    waiting.current += 1;
+    setStatus("saving");
+    queue.current = queue.current.then(async () => {
+      try {
+        await save();
+        setError(null);
+        if (waiting.current === 1 && !unsaved.current) setStatus("saved");
+      } catch (err) {
+        onFail?.();
+        failed.current = true;
+        setError(messageFrom(err));
+        setStatus("error");
+      } finally {
+        waiting.current -= 1;
+      }
+    });
+  }
 
-  // ─── tRPC mutations ────────────────────────────────────────────────────────
-  const updateDraft = trpc.entry.updateDraft.useMutation({
-    onSuccess: (data) => {
-      setEntry(data);
-      setSaveStatus("saved");
-      setSavedAt(new Date());
-    },
-    onError: () => setSaveStatus("error"),
-  });
-
-  const rateTrack = trpc.entry.rateTrack.useMutation({
-    onSuccess: (data) => {
-      setEntry(data);
-      setSavingTrackId(null);
-      setLocalTrackRatings(
-        new Map(data.trackRatings.map((r) => [r.track.spotifyId, r.rating]))
-      );
-    },
-    onError: (_err, variables) => {
-      setSavingTrackId(null);
-      // Roll back optimistic update to server state
-      setLocalTrackRatings(
-        new Map(entry.trackRatings.map((r) => [r.track.spotifyId, r.rating]))
-      );
-      void variables;
-    },
-  });
-
-  const publish = trpc.entry.publish.useMutation({
-    onSuccess: (data) => {
-      setEntry(data);
-      setShowPreview(false);
-      onPublishSuccess?.(data);
-    },
-    onError: (err) => toast.error(err.message),
-  });
-
-  const unpublish = trpc.entry.unpublish.useMutation({
-    onSuccess: (data) => {
-      setEntry(data);
-      setIsUnpublishing(false);
-      onUnpublishSuccess?.(data);
-    },
-    onError: () => setIsUnpublishing(false),
-  });
-
-  const deleteEntry = trpc.entry.delete.useMutation({
-    onSuccess: () => {
-      setIsDeleting(false);
-      onDelete?.();
-    },
-    onError: () => setIsDeleting(false),
-  });
-
-  // ─── Auto-save ─────────────────────────────────────────────────────────────
-  const scheduleAutoSave = useCallback(
-    (overrides: Partial<{
-      overallRating: number | null;
-      reviewBody: string;
-      listenedAt: string;
-    }>) => {
-      pendingValuesRef.current = { ...pendingValuesRef.current, ...overrides };
-      if (pendingSaveRef.current) clearTimeout(pendingSaveRef.current);
-      setSaveStatus("saving");
-      pendingSaveRef.current = setTimeout(() => {
-        const v = pendingValuesRef.current;
-        updateDraft.mutate({
+  function saveDetails() {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    if (!unsaved.current) return;
+    unsaved.current = false;
+    const v = latest.current;
+    enqueue(
+      () =>
+        updateDraft.mutateAsync({
           entryId: entry.id,
           overallRating: v.overallRating,
-          reviewBody: v.reviewBody || null,
+          reviewBody: v.reviewBody.trim() || null,
           listenedAt: v.listenedAt || null,
-        });
-      }, 1000);
-    },
-    [entry.id]
-  );
+        }),
+      () => (unsaved.current = true)
+    );
+  }
 
-  // ─── Handlers ──────────────────────────────────────────────────────────────
-  const handleRatingChange = (raw: number) => {
-    setLocalRating(raw);
-    scheduleAutoSave({ overallRating: raw });
-  };
+  function change(patch: Partial<typeof details>) {
+    latest.current = { ...latest.current, ...patch };
+    setDetails(latest.current);
+    unsaved.current = true;
+    setStatus("saving");
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(saveDetails, AUTOSAVE_MS);
+  }
 
-  const handleClearRating = () => {
-    setLocalRating(null);
-    scheduleAutoSave({ overallRating: null });
-  };
-
-  const handleReviewChange = (text: string) => {
-    setLocalReview(text);
-    scheduleAutoSave({ reviewBody: text });
-  };
-
-  const handleDateChange = (date: string) => {
-    setLocalDate(date);
-    scheduleAutoSave({ listenedAt: date });
-  };
-
-  const handleTrackRate = (trackSpotifyId: string, rating: number) => {
-    setLocalTrackRatings((prev) => {
-      const next = new Map(prev);
-      if (rating === 0) next.delete(trackSpotifyId);
-      else next.set(trackSpotifyId, rating);
+  function rate(trackSpotifyId: string, rating: number) {
+    const put = (map: Map<string, number>, value: number) => {
+      const next = new Map(map);
+      if (value === 0) next.delete(trackSpotifyId);
+      else next.set(trackSpotifyId, value);
       return next;
-    });
-    setSavingTrackId(trackSpotifyId);
-    rateTrack.mutate({ entryId: entry.id, trackSpotifyId, rating });
-  };
+    };
+    setTrackRatings((prev) => put(prev, rating));
+    enqueue(
+      async () => {
+        await rateTrack.mutateAsync({ entryId: entry.id, trackSpotifyId, rating });
+        savedTracks.current = put(savedTracks.current, rating);
+      },
+      () => setTrackRatings((prev) => put(prev, savedTracks.current.get(trackSpotifyId) ?? 0))
+    );
+  }
 
-  const handlePublish = async () => {
-    // Auto-save waits a second after the last change, so save first: otherwise a rating given
-    // just before publishing wouldn't have reached the server yet.
-    if (pendingSaveRef.current) clearTimeout(pendingSaveRef.current);
-    const v = pendingValuesRef.current;
+  /** Waits for every change to reach the server. False if any of them failed, so they can see what went wrong. */
+  async function saveAll(): Promise<boolean> {
+    failed.current = false;
+    saveDetails();
+    await queue.current;
+    return !failed.current;
+  }
+
+  async function run(what: NonNullable<typeof busy>, action: () => Promise<unknown>) {
+    setBusy(what);
     try {
-      await updateDraft.mutateAsync({
-        entryId: entry.id,
-        overallRating: v.overallRating,
-        reviewBody: v.reviewBody || null,
-        listenedAt: v.listenedAt || null,
-      });
+      await action();
     } catch (err) {
-      toast.error(err instanceof Error && err.message ? err.message : "That didn’t save. Try again in a minute.");
-      return;
+      setError(messageFrom(err));
+    } finally {
+      setBusy(null);
     }
-    publish.mutate({ entryId: entry.id });
-  };
+  }
 
-  const handleUnpublish = () => {
-    setIsUnpublishing(true);
-    unpublish.mutate({ entryId: entry.id });
-  };
+  const close = () =>
+    run("close", async () => {
+      if (!(await saveAll())) return;
+      const v = latest.current;
+      // Opening an album and changing your mind shouldn't leave an empty draft behind.
+      const isEmpty = v.overallRating === null && !v.reviewBody.trim() && !v.listenedAt && savedTracks.current.size === 0;
+      if (!isPublished && isEmpty) await deleteEntry.mutateAsync({ entryId: entry.id });
+      onClose();
+    });
 
-  const handleDelete = () => {
-    setIsDeleting(true);
-    setShowDeleteConfirm(false);
-    deleteEntry.mutate({ entryId: entry.id });
-  };
+  const rated = Array.from(trackRatings.values());
+  const left = MAX_REVIEW - details.reviewBody.length;
+  // en-CA writes dates as YYYY-MM-DD, in the member's own time zone.
+  const today = new Date().toLocaleDateString("en-CA");
 
-  // ─── Derived values ────────────────────────────────────────────────────────
-  const releaseYear = entry.album.releaseDate?.slice(0, 4) ?? "";
-  const ratedTrackCount = localTrackRatings.size;
-  const isPublished = entry.status === "published";
-  const today = new Date().toISOString().slice(0, 10);
-
-  // ─── Render ────────────────────────────────────────────────────────────────
   return (
-    <>
-      <div className="space-y-8">
-        {/* ── Album header ───────────────────────────────────────────────── */}
-        <div className="flex gap-5 items-start">
-          <div className="relative w-24 h-24 sm:w-32 sm:h-32 rounded-lg overflow-hidden bg-bg-elevated shadow-card shrink-0 flex items-center justify-center text-text-tertiary">
-            <Music className="h-8 w-8" />
-            {entry.album.coverUrl && (
-              <img
-                src={entry.album.coverUrl}
-                alt={entry.album.title}
-                className="absolute inset-0 w-full h-full object-cover"
-              />
-            )}
-          </div>
-          <div className="min-w-0 flex-1 pt-1">
-            <p className="text-xs font-mono text-text-tertiary uppercase tracking-widest mb-1">
-              {isPublished ? "Published" : "Draft"}
-            </p>
-            <h1 className="font-display text-xl sm:text-2xl font-semibold text-text-primary leading-tight">
-              {entry.album.title}
-            </h1>
-            <p className="text-sm text-text-secondary mt-1">
-              {entry.album.artist.name}
-              {releaseYear && (
-                <span className="text-text-tertiary"> · {releaseYear}</span>
-              )}
-            </p>
-            <div className="mt-3 min-h-4">
-              <AutoSaveIndicator status={saveStatus} savedAt={savedAt} />
-            </div>
-          </div>
-        </div>
+    <section aria-labelledby="entry-editor-title" className="mt-8">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 id="entry-editor-title" className="font-display text-2xl font-bold tracking-[-0.02em]">
+          {isPublished ? "Edit your entry" : "Log this album"}
+        </h2>
+        <AutoSaveIndicator status={status} />
+      </div>
 
-        {/* ── Overall rating ─────────────────────────────────────────────── */}
-        <div className="space-y-2">
-          <p className="text-xs font-mono text-text-tertiary uppercase tracking-widest">
-            Overall rating
-          </p>
-          <div className="flex items-center gap-3">
-            <HalfStarRating
-              value={localRating}
-              onChange={handleRatingChange}
-              size="lg"
-            />
-            {localRating !== null ? (
-              <>
-                <span className="font-mono text-lg text-accent-gold tabular-nums">
-                  {formatRating(localRating)}
-                </span>
-                {/* A published entry always has an album rating; it can be changed but not cleared. */}
-                {!isPublished && (
-                  <button
-                    type="button"
-                    onClick={handleClearRating}
-                    className="text-xs text-text-tertiary hover:text-text-secondary transition-colors"
-                  >
-                    Clear
-                  </button>
-                )}
-              </>
-            ) : (
-              <span className="text-sm text-text-tertiary">Not rated</span>
-            )}
-          </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-border-default pt-5">
+        <div>
+          <h3 className="text-[15px] font-semibold text-text-primary">Your overall rating</h3>
+          <p className="mt-0.5 text-sm text-text-secondary">Your verdict on the whole album, separate from the tracks.</p>
         </div>
+        <HalfStarRating value={details.overallRating} onChange={(raw) => change({ overallRating: raw })} size="lg" />
+      </div>
+      <ScoreBlock
+        overall={details.overallRating}
+        trackAvg={average(rated)}
+        rated={rated.length}
+        total={albumTracks.length}
+        showStars={false}
+      />
 
-        {/* ── Listened date ──────────────────────────────────────────────── */}
-        <div className="space-y-2">
-          <p className="text-xs font-mono text-text-tertiary uppercase tracking-widest">
-            Listened
-          </p>
-          <div className="relative inline-flex items-center">
-            <Calendar className="absolute left-3 h-3.5 w-3.5 text-text-tertiary pointer-events-none" />
-            <input
-              type="date"
-              value={localDate}
-              onChange={(e) => handleDateChange(e.target.value)}
-              max={today}
-              className={cn(
-                "pl-8 pr-3 py-1.5 text-sm font-mono text-text-primary",
-                "bg-bg-elevated border border-border-default rounded-md",
-                "focus:outline-none focus:ring-1 focus:ring-accent-gold/50 focus:border-border-accent",
-                "transition-colors [color-scheme:dark]"
-              )}
-            />
-          </div>
-        </div>
+      {albumTracks.length > 0 && (
+        <>
+          <h3 className="mb-3 mt-3 text-[15px] font-semibold text-text-primary">
+            Track by track <span className="font-normal text-text-secondary">if you like</span>
+          </h3>
+          <TrackRatingsList tracks={albumTracks} ratings={trackRatings} onRate={rate} />
+        </>
+      )}
 
-        {/* ── Review ─────────────────────────────────────────────────────── */}
-        <div className="space-y-2">
-          <p className="text-xs font-mono text-text-tertiary uppercase tracking-widest">
-            Review
-          </p>
-          <textarea
-            ref={textareaRef}
-            value={localReview}
-            onChange={(e) => handleReviewChange(e.target.value)}
-            placeholder="Write something about this album…"
-            maxLength={2000}
-            rows={5}
-            className={cn(
-              "w-full resize-none overflow-hidden",
-              "text-sm text-text-primary leading-relaxed font-body",
-              "bg-transparent placeholder:text-text-tertiary",
-              "border-none outline-none focus:outline-none"
-            )}
-          />
-          {localReview.length > 1800 && (
-            <p className="text-xs text-text-tertiary text-right tabular-nums">
-              {2000 - localReview.length} remaining
-            </p>
-          )}
-        </div>
+      <label className="mt-9 flex flex-col gap-2">
+        <span className="text-[15px] font-semibold text-text-primary">
+          A few words <span className="font-normal text-text-secondary">if you like</span>
+        </span>
+        <textarea
+          value={details.reviewBody}
+          onChange={(e) => change({ reviewBody: e.target.value })}
+          maxLength={MAX_REVIEW}
+          rows={6}
+          className={`${field} w-full resize-y px-3 py-2.5 leading-relaxed`}
+        />
+        {left <= 200 && <span className="text-sm text-text-secondary">{left} characters left</span>}
+      </label>
 
-        {/* ── Track ratings ──────────────────────────────────────────────── */}
-        {albumTracks.length > 0 && (
-          <div className="space-y-3">
-            <button
-              type="button"
-              onClick={() => setShowTrackRatings((v) => !v)}
-              className="flex items-center gap-2 group"
+      <label className="mt-7 flex w-fit flex-col gap-2">
+        <span className="text-[15px] font-semibold text-text-primary">
+          When you listened <span className="font-normal text-text-secondary">if you remember</span>
+        </span>
+        <input
+          type="date"
+          value={details.listenedAt}
+          max={today}
+          onChange={(e) => change({ listenedAt: e.target.value })}
+          className={`${field} h-11 w-44 px-3 [color-scheme:dark]`}
+        />
+      </label>
+
+      <div className="mt-9 text-sm">
+        {confirmDelete ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="w-full text-text-secondary">Delete this entry and its track ratings?</p>
+            <Button
+              variant="danger"
+              className="h-10 rounded-sm"
+              loading={busy === "delete"}
+              onClick={() =>
+                run("delete", async () => {
+                  if (timer.current) clearTimeout(timer.current);
+                  await queue.current;
+                  await deleteEntry.mutateAsync({ entryId: entry.id });
+                  onClose();
+                })
+              }
             >
-              <span className="text-xs font-mono text-text-tertiary uppercase tracking-widest group-hover:text-text-secondary transition-colors">
-                Track ratings
-              </span>
-              {ratedTrackCount > 0 && (
-                <span className="text-xs font-mono text-accent-gold">
-                  {ratedTrackCount}/{albumTracks.length}
-                </span>
-              )}
-              {showTrackRatings ? (
-                <ChevronUp className="h-3 w-3 text-text-tertiary" />
-              ) : (
-                <ChevronDown className="h-3 w-3 text-text-tertiary" />
-              )}
-            </button>
-
-            {showTrackRatings && (
-              <TrackRatingsList
-                tracks={albumTracks}
-                ratings={localTrackRatings}
-                onRate={handleTrackRate}
-                savingTrackId={savingTrackId}
-              />
-            )}
+              Delete
+            </Button>
+            <Button variant="ghost" className="h-10 rounded-sm" onClick={() => setConfirmDelete(false)}>
+              Keep it
+            </Button>
           </div>
-        )}
-
-        {/* ── Divider ────────────────────────────────────────────────────── */}
-        <div className="border-t border-border-default" />
-
-        {/* ── Footer ─────────────────────────────────────────────────────── */}
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            {isPublished ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={isUnpublishing}
-                onClick={handleUnpublish}
-              >
-                Unpublish
-              </Button>
-            ) : (
-              <>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  disabled={localRating === null}
-                  onClick={() => setShowPreview(true)}
-                >
-                  Publish
-                </Button>
-                {localRating === null && (
-                  <span className="text-sm text-text-secondary">Give the album an overall rating to publish it.</span>
-                )}
-              </>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            {showDeleteConfirm ? (
-              <>
-                <span className="text-xs text-text-secondary">
-                  Delete this entry?
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShowDeleteConfirm(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  variant="danger"
-                  size="sm"
-                  loading={isDeleting}
-                  onClick={handleDelete}
-                >
-                  Delete
-                </Button>
-              </>
-            ) : (
+        ) : (
+          <div className="-ml-4 flex flex-wrap">
+            {isPublished && (
               <Button
                 variant="ghost"
-                size="sm"
-                className="text-text-tertiary hover:text-error"
-                onClick={() => setShowDeleteConfirm(true)}
+                className="h-10 rounded-sm"
+                loading={busy === "unpublish"}
+                onClick={() =>
+                  run("unpublish", async () => {
+                    if (!(await saveAll())) return;
+                    await unpublish.mutateAsync({ entryId: entry.id });
+                    onClose();
+                  })
+                }
               >
-                Delete entry
+                Move back to drafts
+              </Button>
+            )}
+            <Button variant="ghost" className="h-10 rounded-sm" onClick={() => setConfirmDelete(true)}>
+              {isPublished ? "Delete entry" : "Delete draft"}
+            </Button>
+          </div>
+        )}
+      </div>
+
+      <div className="sticky bottom-0 z-20 mt-6 border-t border-border-default bg-bg-base py-4">
+        {error && (
+          <p role="alert" className="mb-3 text-sm text-error">
+            {error}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <p className="text-sm text-text-secondary">
+            {isPublished
+              ? "Changes save as you go."
+              : details.overallRating === null
+                ? "Give the album an overall rating to publish it."
+                : "It goes on your profile when you publish."}
+          </p>
+          <div className="flex gap-2">
+            <Button
+              variant={isPublished ? "primary" : "secondary"}
+              className="h-11 rounded-sm px-5 font-semibold"
+              loading={busy === "close"}
+              disabled={busy !== null}
+              onClick={() => void close()}
+            >
+              {isPublished ? "Done" : "Close"}
+            </Button>
+            {!isPublished && (
+              <Button
+                className="h-11 rounded-sm px-6 font-semibold"
+                loading={busy === "publish"}
+                disabled={details.overallRating === null || busy !== null}
+                onClick={() =>
+                  run("publish", async () => {
+                    if (!(await saveAll())) return;
+                    await publish.mutateAsync({ entryId: entry.id });
+                    onPublished();
+                  })
+                }
+              >
+                Publish
               </Button>
             )}
           </div>
         </div>
       </div>
-
-      {/* ── Publish preview modal ──────────────────────────────────────────── */}
-      <EntryPreviewModal
-        isOpen={showPreview}
-        isPublishing={publish.isPending || (showPreview && updateDraft.isPending)}
-        data={{
-          albumTitle: entry.album.title,
-          artistName: entry.album.artist.name,
-          coverUrl: entry.album.coverUrl,
-          releaseYear,
-          overallRating: localRating,
-          reviewBody: localReview || null,
-          ratedTrackCount,
-          totalTrackCount: albumTracks.length,
-        }}
-        onConfirm={() => void handlePublish()}
-        onClose={() => setShowPreview(false)}
-      />
-    </>
+    </section>
   );
 }
