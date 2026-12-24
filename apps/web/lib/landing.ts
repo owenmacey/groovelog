@@ -123,7 +123,7 @@ export const getCuratedCovers = unstable_cache(
   { revalidate: 60 * 60 * 24 }
 );
 
-async function getSpotifyToken(): Promise<string | null> {
+export async function getSpotifyToken(): Promise<string | null> {
   const id = process.env["SPOTIFY_CLIENT_ID"];
   const secret = process.env["SPOTIFY_CLIENT_SECRET"];
   if (!id || !secret) return null;

@@ -2,7 +2,7 @@ import { TRPCError } from "@trpc/server";
 import bcrypt from "bcryptjs";
 import { eq, and, sql } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
-import { users, accounts } from "@groovelog/db";
+import { users, accounts, follows } from "@groovelog/db";
 import { registerSchema, loginSchema } from "@groovelog/validators";
 import { router, publicProcedure, protectedProcedure } from "../trpc";
 import { getAuth } from "../lib/auth";
@@ -82,6 +82,28 @@ export const authRouter = router({
         createdAt: new Date(),
         updatedAt: new Date(),
       });
+
+      // Joined through someone's invite link: follow each other, so both feeds start with a friend in them.
+      if (input.invitedBy) {
+        try {
+          const inviter = await ctx.db.query.users.findFirst({
+            where: eq(users.username, input.invitedBy),
+            columns: { id: true },
+          });
+          if (inviter && inviter.id !== userId) {
+            await ctx.db
+              .insert(follows)
+              .values([
+                { followerId: userId, followingId: inviter.id, createdAt: new Date() },
+                { followerId: inviter.id, followingId: userId, createdAt: new Date() },
+              ])
+              .onConflictDoNothing();
+          }
+        } catch (err) {
+          // The account is made either way; a missing follow isn't worth failing sign-up over.
+          console.error("[auth.register] invite follow failed:", err);
+        }
+      }
 
       return { success: true };
     }),

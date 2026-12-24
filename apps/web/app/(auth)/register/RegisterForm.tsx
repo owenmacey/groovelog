@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -17,6 +18,9 @@ function validateUsername(value: string): string | null {
 }
 
 export function RegisterForm() {
+  // Arrived through someone's invite link (/join/<username>).
+  const invite = useSearchParams().get("invite")?.trim() || null;
+  const inviteValid = invite !== null && USERNAME_REGEX.test(invite) && invite.length <= 30;
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -31,7 +35,8 @@ export function RegisterForm() {
       setIsSigningIn(true);
       const result = await signInWithEmail(email, password);
       if (result.ok) {
-        window.location.assign("/feed");
+        // New accounts go through the first-run flow: preferences, then a wall to log a first album from.
+        window.location.assign("/welcome");
       } else {
         window.location.assign("/login?registered=1");
       }
@@ -72,7 +77,7 @@ export function RegisterForm() {
     }
     setFieldErrors({});
     setFormError(null);
-    registerMutation.mutate({ email, username, password });
+    registerMutation.mutate({ email, username, password, invitedBy: inviteValid ? invite! : undefined });
   }
 
   const isPending = registerMutation.isPending || isSigningIn;
@@ -85,6 +90,12 @@ export function RegisterForm() {
       <p className="mt-3 text-base leading-relaxed text-text-secondary">
         Three fields, then you’re in. Your username is the address of your profile.
       </p>
+      {inviteValid && (
+        <p className="mt-4 border-l-2 border-accent-gold pl-3 text-sm leading-relaxed text-text-secondary">
+          You’re joining through <span className="font-semibold text-text-primary">@{invite}</span>’s invite.
+          You’ll follow each other.
+        </p>
+      )}
 
       <form onSubmit={handleSubmit} className="mt-8 space-y-4">
         <Input

@@ -33,6 +33,8 @@ export const config = {
     "/settings/:path*",
     "/settings",
     "/drafts",
+    "/welcome",
+    "/invite",
     "/login",
     "/register",
   ],

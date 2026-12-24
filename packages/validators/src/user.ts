@@ -31,6 +31,8 @@ export const registerSchema = z.object({
   username: usernameSchema,
   password: z.string().min(8),
   displayName: displayNameSchema.optional(),
+  /** Username from an invite link (/join/<username>); the two accounts follow each other. */
+  invitedBy: z.string().min(1).max(30).optional(),
 });
 
 export const loginSchema = z.object({

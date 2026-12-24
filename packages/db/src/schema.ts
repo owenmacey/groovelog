@@ -304,6 +304,27 @@ export const feedEvents = pgTable(
   ]
 );
 
+// ─── Music preferences (onboarding) ────────────────────────────────────────────
+// What a new member told us about their taste, used to build their first wall of albums.
+
+export type MusicPreferenceSource = "lastfm" | "artists" | "skipped";
+export type LastfmPeriod = "7day" | "1month" | "3month" | "6month" | "12month" | "overall";
+
+export const userMusicPreferences = pgTable("user_music_preferences", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  source: varchar("source", { length: 20 }).$type<MusicPreferenceSource>().notNull(),
+  lastfmUsername: varchar("lastfm_username", { length: 64 }),
+  lastfmPeriod: varchar("lastfm_period", { length: 10 }).$type<LastfmPeriod>(),
+  artistSpotifyIds: jsonb("artist_spotify_ids").$type<string[]>().default([]).notNull(),
+  genres: jsonb("genres").$type<string[]>().default([]).notNull(),
+  /** Set when the member finishes or skips onboarding. */
+  completedAt: timestamp("completed_at", { mode: "date" }),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull(),
+});
+
 // ─── Relations ────────────────────────────────────────────────────────────────
 
 export const usersRelations = relations(users, ({ many }) => ({
@@ -377,6 +398,10 @@ export const entryLikesRelations = relations(entryLikes, ({ one }) => ({
   }),
 }));
 
+export const userMusicPreferencesRelations = relations(userMusicPreferences, ({ one }) => ({
+  user: one(users, { fields: [userMusicPreferences.userId], references: [users.id] }),
+}));
+
 export const feedEventsRelations = relations(feedEvents, ({ one }) => ({
   actor: one(users, { fields: [feedEvents.actorId], references: [users.id] }),
 }));
@@ -400,3 +425,4 @@ export type NewAlbumEntry = typeof albumEntries.$inferInsert;
 export type EntryLike = typeof entryLikes.$inferSelect;
 export type FeedEvent = typeof feedEvents.$inferSelect;
 export type NewFeedEvent = typeof feedEvents.$inferInsert;
+export type UserMusicPreferences = typeof userMusicPreferences.$inferSelect;

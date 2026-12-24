@@ -11,6 +11,7 @@ import { UserAvatar } from "@/components/social/UserAvatar";
 import { DayOneBadge } from "@/components/social/DayOneBadge";
 import { HalfStarRating } from "@/components/rating/HalfStarRating";
 import { Button } from "@/components/ui/Button";
+import { ShareCardButton } from "@/components/share/ShareCardDialog";
 import { trpc } from "@/lib/trpc";
 import { cn, formatRating, formatCount } from "@/lib/utils";
 import type { inferRouterOutputs } from "@trpc/server";
@@ -347,6 +348,13 @@ export function EntryContent({ entryId }: { entryId: string }) {
               {formatCount(resolvedLikeCount)}
             </span>
           </button>
+          {entry.status === "published" && (
+            <ShareCardButton
+              entryId={entryId}
+              albumTitle={entry.album.title}
+              className="ml-auto inline-flex items-center gap-1.5 rounded-sm text-sm font-medium text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-gold"
+            />
+          )}
         </div>
       </div>
     </PageShell>

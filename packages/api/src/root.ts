@@ -5,6 +5,7 @@ import { entryRouter } from "./routers/entry";
 import { ratingRouter } from "./routers/rating";
 import { userRouter } from "./routers/user";
 import { feedRouter } from "./routers/feed";
+import { onboardingRouter } from "./routers/onboarding";
 
 export const appRouter = router({
   auth: authRouter,
@@ -13,6 +14,7 @@ export const appRouter = router({
   rating: ratingRouter,
   user: userRouter,
   feed: feedRouter,
+  onboarding: onboardingRouter,
 });
 
 export type AppRouter = typeof appRouter;

@@ -41,7 +41,7 @@ export function CoverWall({
                 className="object-cover transition-[filter,transform] duration-500 ease-out group-hover:scale-[1.03] group-hover:brightness-110"
                 priority={i < 16}
               />
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-full bg-bg-base/90 px-2.5 py-2 transition-transform duration-300 ease-out group-hover:translate-y-0">
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-full bg-[rgba(13,12,10,0.90)] px-2.5 py-2 transition-transform duration-300 ease-out group-hover:translate-y-0">
                 <p className="truncate text-[13px] font-semibold text-text-primary leading-tight">{cover.title}</p>
                 <p className="truncate text-xs text-text-secondary leading-tight">{cover.artist}</p>
               </div>

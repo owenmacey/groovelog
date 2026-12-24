@@ -199,6 +199,28 @@ img {
   }
 }
 
+/* Onboarding: an album opened from the wall slides in over it. */
+@keyframes sheetIn {
+  from { transform: translateX(32px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes backdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.sheet-panel {
+  animation: sheetIn 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.sheet-backdrop {
+  animation: backdropIn 200ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-panel,
+  .sheet-backdrop {
+    animation: none;
+  }
+}
+
 /* Auth pages: the cover wall fades into the form column. */
 .auth-scrim {
   background: linear-gradient(to top, var(--bg-base) 0%, rgba(13, 12, 10, 0.55) 55%, rgba(13, 12, 10, 0.25) 100%);

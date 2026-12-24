@@ -8,24 +8,27 @@ import { DayOneBadge } from "@/components/social/DayOneBadge";
 import { cn, formatDurationMs, formatRating } from "@/lib/utils";
 import type { Showcase, TryAlbum } from "@/lib/landing";
 
-type SheetTrack = { id: string; title: string; trackNumber: number; durationMs: number; rating: number | null };
+export type SheetTrack = { id: string; title: string; trackNumber: number; durationMs: number; rating: number | null };
 
 const COLLAPSED_ROWS = 9;
 
-function average(values: number[]): number | null {
+export function average(values: number[]): number | null {
   if (values.length === 0) return null;
   return values.reduce((a, b) => a + b, 0) / values.length;
 }
 
-function TrackRows({
+export function TrackRows({
   tracks,
   onRate,
+  collapseAfter = COLLAPSED_ROWS,
 }: {
   tracks: SheetTrack[];
   onRate?: (id: string, raw: number) => void;
+  /** Rows shown before "Show all"; pass Infinity to always show every track. */
+  collapseAfter?: number;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const visible = expanded ? tracks : tracks.slice(0, COLLAPSED_ROWS);
+  const visible = expanded ? tracks : tracks.slice(0, collapseAfter);
   const hidden = tracks.length - visible.length;
   const top = Math.max(...tracks.map((t) => t.rating ?? 0));
 
@@ -70,7 +73,7 @@ function TrackRows({
   );
 }
 
-function ScoreBlock({ overall, trackAvg, rated, total, showStars = true }: { overall: number | null; trackAvg: number | null; rated: number; total: number; showStars?: boolean }) {
+export function ScoreBlock({ overall, trackAvg, rated, total, showStars = true }: { overall: number | null; trackAvg: number | null; rated: number; total: number; showStars?: boolean }) {
   return (
     <div className="flex flex-wrap items-end gap-x-10 gap-y-4 py-5">
       <div>

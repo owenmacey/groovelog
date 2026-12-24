@@ -239,9 +239,11 @@ export class SpotifyClient {
   async getArtistAlbums(
     spotifyId: string,
     offset = 0,
-    limit = 10
+    limit = 10,
+    includeGroups = "album,single,ep"
   ): Promise<{ items: SpotifyAlbumSimple[]; total: number }> {
-    const cacheKey = `spotify:artist:${spotifyId}:albums:${offset}:${limit}`;
+    const groupsKey = includeGroups === "album,single,ep" ? "" : `:${includeGroups}`;
+    const cacheKey = `spotify:artist:${spotifyId}:albums:${offset}:${limit}${groupsKey}`;
     const cached = await this.cacheGet(cacheKey);
     if (cached) {
       const parsed = SpotifyArtistAlbumsResponseSchema.parse(JSON.parse(cached));
@@ -249,7 +251,7 @@ export class SpotifyClient {
     }
 
     const result = await this.fetchSpotify(
-      `/artists/${spotifyId}/albums?include_groups=album,single,ep&limit=${limit}&offset=${offset}`,
+      `/artists/${spotifyId}/albums?include_groups=${includeGroups}&limit=${limit}&offset=${offset}`,
       SpotifyArtistAlbumsResponseSchema
     );
     await this.cacheSet(cacheKey, this.SEARCH_CACHE_TTL, JSON.stringify(result));

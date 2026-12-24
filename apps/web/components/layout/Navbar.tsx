@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
-import { Search, Menu, X, Rss, Users, PenLine } from "lucide-react";
+import { Search, Menu, X, Rss, Users, PenLine, UserPlus } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { UserAvatar } from "@/components/social/UserAvatar";
 import { Button } from "@/components/ui/Button";
@@ -69,6 +69,12 @@ export function Navbar() {
               <NavLink href="/drafts">
                 <PenLine className="h-3.5 w-3.5" />
                 Drafts
+              </NavLink>
+            )}
+            {user && (
+              <NavLink href="/invite">
+                <UserPlus className="h-3.5 w-3.5" />
+                Invite
               </NavLink>
             )}
           </nav>
@@ -156,6 +162,12 @@ export function Navbar() {
               <MobileNavLink href="/drafts" onClick={closeMenu}>
                 <PenLine className="h-4 w-4 shrink-0" />
                 Drafts
+              </MobileNavLink>
+            )}
+            {user && (
+              <MobileNavLink href="/invite" onClick={closeMenu}>
+                <UserPlus className="h-4 w-4 shrink-0" />
+                Invite friends
               </MobileNavLink>
             )}
 

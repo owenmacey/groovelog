@@ -1,7 +1,11 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   experimental: {
-    serverComponentsExternalPackages: ["bcryptjs", "ioredis", "bullmq", "postgres"],
+    serverComponentsExternalPackages: ["bcryptjs", "ioredis", "bullmq", "postgres", "@resvg/resvg-js"],
+    // The share card reads its fonts and logo from disk; make sure Vercel ships them with the route.
+    outputFileTracingIncludes: {
+      "/api/card/[entryId]": ["./assets/fonts/**", "./public/logo.png"],
+    },
   },
   images: {
     remotePatterns: [
