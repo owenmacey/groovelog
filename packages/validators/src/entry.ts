@@ -31,8 +31,11 @@ export const getEntryByUserAndAlbumSchema = z.object({
 
 export const listUserEntriesSchema = z.object({
   username: z.string().min(1),
-  cursor: z.string().optional(),
+  /** How many entries to skip. */
+  cursor: z.number().int().min(0).optional(),
   limit: z.number().int().min(1).max(50).default(20),
 });
+
+export const getTopRatedSchema = z.object({ username: z.string().min(1) });
 
 export const likeEntrySchema = z.object({ entryId: z.string().min(1) });

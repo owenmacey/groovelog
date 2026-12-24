@@ -1,173 +1,24 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { format } from "date-fns";
-import { BookOpen, Music, Calendar, Camera } from "lucide-react";
 import { toast } from "sonner";
 import { PageShell } from "@/components/layout/PageShell";
-import { UserAvatar } from "@/components/social/UserAvatar";
+import { hasShape } from "@/components/entry/TrackBars";
+import { LogTimeline } from "@/components/profile/LogTimeline";
+import { RatingSpread } from "@/components/profile/RatingSpread";
+import { TopAlbums, TopTracks } from "@/components/profile/TopRated";
 import { DayOneBadge } from "@/components/social/DayOneBadge";
 import { FollowButton } from "@/components/social/FollowButton";
+import { UserAvatar } from "@/components/social/UserAvatar";
 import { UserListModal } from "@/components/social/UserListModal";
-import { HalfStarRating } from "@/components/rating/HalfStarRating";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
 import { trpc } from "@/lib/trpc";
-import { formatRating, formatCount } from "@/lib/utils";
+import { formatCount, formatRating } from "@/lib/utils";
 import { UsernameChangeForm } from "@/app/(app)/settings/UsernameChangeForm";
-import { displayNameSchema } from "@groovelog/validators";
-
-// ── Shared disc placeholder ───────────────────────────────────────────────────
-
-function DiscPlaceholder({ className }: { className?: string }) {
-  return (
-    <div className={`flex items-center justify-center text-text-tertiary ${className ?? ""}`}>
-      <svg viewBox="0 0 24 24" className="w-1/3 h-1/3" fill="none" stroke="currentColor" strokeWidth={1}>
-        <circle cx="12" cy="12" r="10" />
-        <circle cx="12" cy="12" r="3" />
-      </svg>
-    </div>
-  );
-}
-
-// ── Edit profile form ─────────────────────────────────────────────────────────
-
-function EditProfileForm({
-  initial,
-  onCancel,
-  onSave,
-  isPending,
-}: {
-  initial: { displayName: string; bio: string; avatarUrl: string };
-  onCancel: () => void;
-  onSave: (values: { displayName?: string; bio?: string; avatarUrl?: string }) => void;
-  isPending: boolean;
-}) {
-  const [displayName, setDisplayName] = useState(initial.displayName);
-  const [displayNameError, setDisplayNameError] = useState<string | null>(null);
-  const [bio, setBio] = useState(initial.bio);
-  const [avatarUrl, setAvatarUrl] = useState(initial.avatarUrl);
-  const [isUploading, setIsUploading] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setIsUploading(true);
-    try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch("/api/upload/avatar", { method: "POST", body: fd });
-      const data = await res.json() as { url?: string; error?: string };
-      if (!res.ok) throw new Error(data.error ?? "Upload failed");
-      setAvatarUrl(data.url ?? "");
-      toast.success("Photo uploaded — click Save to apply");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Upload failed");
-    } finally {
-      setIsUploading(false);
-      e.target.value = "";
-    }
-  }
-
-  const initial0 = initial.displayName.charAt(0).toUpperCase();
-
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        const trimmed = displayName.trim();
-        if (trimmed) {
-          const result = displayNameSchema.safeParse(trimmed);
-          if (!result.success) {
-            setDisplayNameError(result.error.errors[0]?.message ?? "Invalid display name");
-            return;
-          }
-        }
-        setDisplayNameError(null);
-        onSave({
-          displayName: trimmed || undefined,
-          bio: bio.trim() || undefined,
-          avatarUrl: avatarUrl.trim() || undefined,
-        });
-      }}
-      className="rounded-lg bg-bg-surface border border-border-default p-4 space-y-4"
-    >
-      <h2 className="font-display text-base font-semibold text-text-primary">
-        Edit Profile
-      </h2>
-
-      {/* ── Avatar upload ────────────────────────────────────────────── */}
-      <div className="flex items-center gap-4">
-        {avatarUrl ? (
-          <img
-            src={avatarUrl}
-            alt="Avatar preview"
-            className="h-16 w-16 rounded-full object-cover border border-border-default flex-shrink-0"
-          />
-        ) : (
-          <div className="h-16 w-16 rounded-full bg-bg-elevated border border-border-default flex items-center justify-center text-xl font-medium text-text-secondary flex-shrink-0">
-            {initial0}
-          </div>
-        )}
-        <div className="flex flex-col gap-1.5">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".jpg,.jpeg,.png,.webp"
-            className="sr-only"
-            onChange={handleFileChange}
-          />
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            loading={isUploading}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <Camera className="h-3.5 w-3.5" />
-            Upload Photo
-          </Button>
-          <p className="text-xs text-text-tertiary">JPG, PNG or WebP · max 5 MB</p>
-        </div>
-      </div>
-
-      <Input
-        label="Display name"
-        value={displayName}
-        onChange={(e) => {
-          setDisplayName(e.target.value);
-          setDisplayNameError(null);
-        }}
-        maxLength={100}
-        error={displayNameError ?? undefined}
-      />
-      <div className="flex flex-col gap-1.5">
-        <label className="text-sm font-medium text-text-secondary">Bio</label>
-        <textarea
-          value={bio}
-          onChange={(e) => setBio(e.target.value)}
-          placeholder="Tell people about yourself…"
-          rows={3}
-          maxLength={500}
-          className="w-full resize-none rounded-md bg-bg-elevated border border-border-default px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-1 focus:ring-accent-gold"
-        />
-      </div>
-      <div className="flex items-center justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="submit" size="sm" loading={isPending} disabled={isUploading}>
-          Save
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-// ── Main component ────────────────────────────────────────────────────────────
+import { EditProfileForm } from "./EditProfileForm";
+import { LogSkeleton, ProfileSkeleton } from "./ProfileSkeleton";
 
 export function UserContent({ username }: { username: string }) {
   const router = useRouter();
@@ -177,19 +28,17 @@ export function UserContent({ username }: { username: string }) {
   const [modal, setModal] = useState<"followers" | "following" | null>(null);
 
   const { data, isLoading, error } = trpc.user.getProfile.useQuery({ username });
-
-  const isOwnProfile = data?.isOwnProfile ?? false;
-
-  // Published entries (8 + 1 to detect overflow)
-  const entriesQuery = trpc.entry.listUserEntries.useQuery(
-    { username, limit: 8 },
-    { enabled: !!data }
+  const { data: top } = trpc.entry.getTopRated.useQuery({ username }, { enabled: !!data });
+  const log = trpc.entry.listUserEntries.useInfiniteQuery(
+    { username, limit: 20 },
+    { enabled: !!data, getNextPageParam: (page) => page.nextCursor }
   );
 
   const updateMutation = trpc.user.updateProfile.useMutation({
     onSuccess: () => {
       setIsEditing(false);
       void utils.user.getProfile.invalidate({ username });
+      void utils.auth.me.invalidate();
       toast.success("Profile updated");
     },
     onError: (err) => toast.error(err.message),
@@ -197,101 +46,86 @@ export function UserContent({ username }: { username: string }) {
 
   if (isLoading) {
     return (
-      <PageShell>
-        <div className="py-16 text-center text-text-tertiary text-sm">Loading…</div>
+      <PageShell maxWidth="lg">
+        <ProfileSkeleton />
       </PageShell>
     );
   }
 
   if (error || !data) {
+    const missing = !error || error.data?.code === "NOT_FOUND";
     return (
-      <PageShell>
-        <div className="py-16 text-center">
-          <p className="text-text-secondary text-sm">User not found.</p>
+      <PageShell maxWidth="lg">
+        <div className="py-20">
+          <h1 className="font-display text-3xl font-bold tracking-[-0.02em]">
+            {missing ? "No one here by that name." : "Couldn’t load this profile."}
+          </h1>
+          <p className="mt-3 text-text-secondary">
+            {missing ? "They may have changed their username, or the link is wrong." : "Something went wrong on our side. Try again in a minute."}
+          </p>
         </div>
       </PageShell>
     );
   }
 
-  const { user, stats, isFollowing } = data;
-  const entries = entriesQuery.data?.items ?? [];
-  const hasMoreEntries = !!entriesQuery.data?.nextCursor;
+  const { user, stats, isFollowing, isOwnProfile } = data;
+  const entries = log.data?.pages.flatMap((p) => p.items) ?? [];
+  const joined = new Date(user.createdAt).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  const linkish = "underline-offset-4 hover:text-text-primary hover:underline";
+  const figure = "font-semibold text-text-primary";
 
   return (
-    <PageShell>
-      <div className="space-y-10">
-        {/* ── Profile header ────────────────────────────────────────────── */}
-        <div className="flex gap-5 sm:gap-8 items-start">
-          <UserAvatar user={user} size="xl" className="flex-shrink-0 mt-1" />
-
-          <div className="flex-1 min-w-0 space-y-3">
-            <div>
-              <h1 className="font-display text-2xl font-bold text-text-primary leading-tight">
-                {user.displayName}
-                {user.isDayOne && (
-                  <span className="inline-block align-middle ml-2 -mt-1">
-                    <DayOneBadge size="md" />
-                  </span>
-                )}
-              </h1>
-              <p className="text-sm text-text-tertiary mt-0.5">@{user.username}</p>
-              {user.bio && (
-                <p className="text-sm text-text-secondary mt-2 leading-relaxed max-w-prose">
-                  {user.bio}
+    <PageShell maxWidth="lg">
+      <div className="pb-16 sm:pt-4">
+        <header className="flex items-start gap-4 sm:gap-7">
+          <UserAvatar user={user} size="xl" className="sm:h-28 sm:w-28 sm:text-4xl" />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+              <div className="min-w-0">
+                <h1 className="break-words font-display text-3xl font-extrabold leading-[1.08] tracking-[-0.02em] sm:text-5xl">
+                  {user.displayName}
+                  {user.isDayOne && (
+                    <span className="ml-2.5 inline-block align-middle">
+                      <DayOneBadge size="md" />
+                    </span>
+                  )}
+                </h1>
+                <p className="mt-1.5 text-sm text-text-secondary">
+                  @{user.username} · Joined {joined}
                 </p>
-              )}
-            </div>
-
-            <div className="flex items-center gap-4 text-sm text-text-secondary">
-              <button
-                onClick={() => setModal("followers")}
-                className="hover:text-text-primary transition-colors"
-              >
-                <span className="font-mono font-medium text-text-primary">
-                  {formatCount(stats.followerCount)}
-                </span>{" "}
-                followers
-              </button>
-              <button
-                onClick={() => setModal("following")}
-                className="hover:text-text-primary transition-colors"
-              >
-                <span className="font-mono font-medium text-text-primary">
-                  {formatCount(stats.followingCount)}
-                </span>{" "}
-                following
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2">
+              </div>
               {isOwnProfile ? (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setIsEditing((v) => !v)}
-                >
-                  {isEditing ? "Cancel" : "Edit Profile"}
+                <Button variant="secondary" className="rounded-sm" onClick={() => setIsEditing((v) => !v)}>
+                  {isEditing ? "Cancel" : "Edit profile"}
                 </Button>
               ) : me ? (
-                <FollowButton
-                  userId={user.id}
-                  username={user.username}
-                  isFollowing={isFollowing}
-                />
+                <FollowButton userId={user.id} username={user.username} isFollowing={isFollowing} />
               ) : null}
             </div>
-          </div>
-        </div>
 
-        {/* ── Edit profile form ─────────────────────────────────────────── */}
+            {user.bio && <p className="mt-4 max-w-[62ch] whitespace-pre-line break-words text-text-primary">{user.bio}</p>}
+
+            <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-[15px] text-text-secondary">
+              <span>
+                <span className={figure}>{formatCount(stats.entryCount)}</span> {stats.entryCount === 1 ? "album" : "albums"}
+              </span>
+              <span>
+                <span className={figure}>{formatCount(stats.tracksRated)}</span> {stats.tracksRated === 1 ? "track" : "tracks"} rated
+              </span>
+              <button type="button" onClick={() => setModal("followers")} className={linkish}>
+                <span className={figure}>{formatCount(stats.followerCount)}</span> {stats.followerCount === 1 ? "follower" : "followers"}
+              </button>
+              <button type="button" onClick={() => setModal("following")} className={linkish}>
+                <span className={figure}>{formatCount(stats.followingCount)}</span> following
+              </button>
+            </div>
+          </div>
+        </header>
+
         {isEditing && isOwnProfile && (
-          <div className="space-y-4">
+          <div className="mt-8 max-w-2xl space-y-4">
             <EditProfileForm
-              initial={{
-                displayName: user.displayName,
-                bio: user.bio ?? "",
-                avatarUrl: user.avatarUrl ?? "",
-              }}
+              initial={{ displayName: user.displayName, bio: user.bio ?? "", avatarUrl: user.avatarUrl ?? "" }}
               onCancel={() => setIsEditing(false)}
               onSave={(values) => updateMutation.mutate(values)}
               isPending={updateMutation.isPending}
@@ -307,141 +141,71 @@ export function UserContent({ username }: { username: string }) {
           </div>
         )}
 
-        {/* ── Stats row ─────────────────────────────────────────────────── */}
-        <div className="flex flex-wrap items-start gap-6 border-t border-border-default pt-6">
-          <div className="flex items-start gap-2">
-            <BookOpen className="h-4 w-4 text-text-tertiary mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="font-mono text-2xl font-bold text-text-primary tabular-nums leading-none">
-                {formatCount(stats.entryCount)}
-              </p>
-              <p className="text-xs uppercase tracking-widest text-text-tertiary mt-1">
-                Entries
-              </p>
+        {/* One thing at a time: the covers, then the detail, then the log. */}
+        {top && (
+          <>
+            <div className="mt-14 empty:hidden sm:mt-16">
+              <TopAlbums topAlbums={top.topAlbums} />
             </div>
-          </div>
-
-          <div className="flex items-start gap-2">
-            <Music className="h-4 w-4 text-text-tertiary mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="font-mono text-2xl font-bold text-text-primary tabular-nums leading-none">
-                {formatCount(stats.tracksRated)}
-              </p>
-              <p className="text-xs uppercase tracking-widest text-text-tertiary mt-1">
-                Tracks rated
-              </p>
+            <div className="mt-14 grid gap-x-16 gap-y-12 empty:hidden sm:mt-20 md:grid-cols-2">
+              <TopTracks topTracks={top.topTracks} spread={top.spread} />
+              <RatingSpread
+                spread={top.spread}
+                heading={isOwnProfile ? "How you rate tracks" : `How ${user.displayName} rates tracks`}
+                albumAverage={stats.avgRating === null ? null : formatRating(Number(stats.avgRating))}
+              />
             </div>
-          </div>
+          </>
+        )}
 
-          {stats.avgRating != null && (
-            <div>
-              <p className="font-mono text-2xl font-bold text-accent-gold tabular-nums leading-none">
-                {formatRating(stats.avgRating)}
-              </p>
-              <p className="text-xs uppercase tracking-widest text-text-tertiary mt-1">
-                Avg rating
-              </p>
-            </div>
-          )}
-
-          <div className="flex items-start gap-2">
-            <Calendar className="h-4 w-4 text-text-tertiary mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="text-sm font-medium text-text-primary leading-none">
-                {format(new Date(user.createdAt), "MMM yyyy")}
-              </p>
-              <p className="text-xs uppercase tracking-widest text-text-tertiary mt-1">
-                Member since
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* ── Entries grid ──────────────────────────────────────────────── */}
-        <section>
-          <div className="flex items-baseline justify-between mb-3">
-            <h2 className="font-display text-lg font-semibold text-text-primary">
-              Entries
+        <section className="mt-14 sm:mt-20">
+          <div className="mb-4 flex items-end justify-between gap-6">
+            <h2 className="min-w-0 break-words font-display text-2xl font-bold tracking-[-0.02em]">
+              {isOwnProfile ? "Your log" : `${user.displayName}’s log`}
             </h2>
-            {hasMoreEntries && (
-              <Link
-                href={`/user/${username}/entries`}
-                className="text-xs text-accent-gold hover:text-accent-amber transition-colors font-medium"
-              >
-                View all entries →
-              </Link>
+            {/* Sits over the column of small graphs, which only shows from this width up. */}
+            {entries.some((e) => hasShape(e.tracks)) && (
+              <p className="hidden w-40 shrink-0 text-xs font-medium text-text-secondary sm:block">Rating for each track</p>
             )}
           </div>
-
-          {entriesQuery.isLoading ? (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {Array.from({ length: 4 }, (_, i) => (
-                <div key={i} className="skeleton aspect-square rounded-lg" />
-              ))}
-            </div>
-          ) : entries.length === 0 ? (
-            <p className="text-sm text-text-tertiary py-8 text-center">
-              No published entries yet.
+          {log.isLoading ? (
+            <LogSkeleton />
+          ) : log.error ? (
+            <p className="text-text-secondary">
+              Couldn’t load the log.{" "}
+              <button type="button" onClick={() => void log.refetch()} className="font-semibold text-text-primary underline underline-offset-4">
+                Try again
+              </button>
             </p>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {entries.map((entry) => (
+          ) : entries.length === 0 ? (
+            <div className="border-t border-border-default pt-6">
+              <p className="text-text-secondary">
+                {isOwnProfile ? "Nothing here yet. Albums you rate show up here, newest first." : `${user.displayName} hasn’t logged an album yet.`}
+              </p>
+              {isOwnProfile && (
                 <Link
-                  key={entry.id}
-                  href={`/entry/${entry.id}`}
-                  className="group block"
-                  title={entry.album.title}
+                  href="/search"
+                  className="mt-5 inline-flex h-11 items-center rounded-sm bg-accent-gold px-5 font-semibold text-text-inverse transition-colors hover:bg-accent-amber"
                 >
-                  <div className="rounded-lg overflow-hidden bg-bg-elevated border border-border-default">
-                    <div className="relative aspect-square overflow-hidden">
-                      {entry.album.coverUrl ? (
-                        <img
-                          src={entry.album.coverUrl}
-                          alt={entry.album.title}
-                          className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        />
-                      ) : (
-                        <DiscPlaceholder className="h-full w-full" />
-                      )}
-
-                      {/* Rating overlay */}
-                      {entry.overallRating !== null && entry.overallRating !== undefined && (
-                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-bg-base/90 to-transparent pt-6 pb-1.5 px-2">
-                          <HalfStarRating
-                            value={entry.overallRating}
-                            readOnly
-                            size="sm"
-                          />
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="p-2 space-y-0.5">
-                      <p className="text-xs font-medium text-text-primary truncate leading-tight">
-                        {entry.album.title}
-                      </p>
-                      <p className="text-xs text-text-tertiary truncate">
-                        {entry.album.artist.name}
-                      </p>
-                    </div>
-                  </div>
+                  Find an album to log
                 </Link>
-              ))}
+              )}
             </div>
+          ) : (
+            <>
+              <LogTimeline entries={entries} />
+              {log.hasNextPage && (
+                <Button variant="secondary" size="lg" className="mt-8 w-full rounded-sm" loading={log.isFetchingNextPage} onClick={() => void log.fetchNextPage()}>
+                  Show older entries
+                </Button>
+              )}
+            </>
           )}
         </section>
-
       </div>
 
-      {/* ── Followers / following modal ───────────────────────────────── */}
       {modal && (
-        <UserListModal
-          userId={user.id}
-          mode={modal}
-          isOpen={true}
-          onClose={() => setModal(null)}
-          viewerUserId={me?.id}
-        />
+        <UserListModal userId={user.id} mode={modal} isOpen={true} onClose={() => setModal(null)} viewerUserId={me?.id} />
       )}
     </PageShell>
   );

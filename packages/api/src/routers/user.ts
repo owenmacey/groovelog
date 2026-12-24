@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { eq, and, desc, lt, sql, inArray, ilike, or, ne } from "drizzle-orm";
+import { eq, and, desc, lt, sql, inArray, ilike, isNull, or, ne } from "drizzle-orm";
 import { users, follows, ratings, feedEvents, albumEntries } from "@groovelog/db";
 import {
   getUserProfileSchema,
@@ -11,6 +11,7 @@ import {
 } from "@groovelog/validators";
 import { router, publicProcedure, protectedProcedure } from "../trpc";
 import { publicUserColumns } from "../lib/public-user";
+import { usernameIs } from "../lib/username";
 import { checkContent } from "../lib/moderation";
 
 export const userRouter = router({
@@ -18,7 +19,7 @@ export const userRouter = router({
     .input(getUserProfileSchema)
     .query(async ({ input, ctx }) => {
       const user = await ctx.db.query.users.findFirst({
-        where: ilike(users.username, input.username),
+        where: usernameIs(input.username),
         columns: publicUserColumns,
       });
       if (!user) throw new TRPCError({ code: "NOT_FOUND" });
@@ -45,7 +46,15 @@ export const userRouter = router({
         ctx.db
           .select({ count: sql<number>`COUNT(*)::int` })
           .from(ratings)
-          .where(and(eq(ratings.userId, user.id), eq(ratings.targetType, "track"))),
+          .leftJoin(albumEntries, eq(albumEntries.id, ratings.albumEntryId))
+          .where(
+            and(
+              eq(ratings.userId, user.id),
+              eq(ratings.targetType, "track"),
+              // Ratings inside an unpublished draft aren't public yet.
+              or(isNull(ratings.albumEntryId), eq(albumEntries.status, "published"))
+            )
+          ),
 
         ctx.db
           .select({ count: sql<number>`COUNT(*)::int` })
@@ -279,7 +288,7 @@ export const userRouter = router({
       }
 
       const existing = await ctx.db.query.users.findFirst({
-        where: and(ilike(users.username, normalizedUsername), ne(users.id, ctx.user.id)),
+        where: and(usernameIs(normalizedUsername), ne(users.id, ctx.user.id)),
         columns: { id: true },
       });
       if (existing) {

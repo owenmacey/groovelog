@@ -1,8 +1,9 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, ilike, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import {
   albumEntries,
   albums,
+  artists,
   entryLikes,
   feedEvents,
   ratings,
@@ -14,6 +15,7 @@ import {
   deleteEntrySchema,
   getEntryByUserAndAlbumSchema,
   getEntrySchema,
+  getTopRatedSchema,
   getOrCreateDraftSchema,
   likeEntrySchema,
   listUserEntriesSchema,
@@ -26,6 +28,7 @@ import { protectedProcedure, publicProcedure, router } from "../trpc";
 import { getSpotifyClient } from "../lib/spotify";
 import { upsertAlbum, upsertArtist, upsertTrack } from "./catalog";
 import type { SpotifyTrackSimple } from "../lib/spotify";
+import { usernameIs } from "../lib/username";
 import { checkContent } from "../lib/moderation";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -462,7 +465,7 @@ export const entryRouter = router({
     .query(async ({ input, ctx }) => {
       const [user, album] = await Promise.all([
         ctx.db.query.users.findFirst({
-          where: ilike(users.username, input.username),
+          where: usernameIs(input.username),
           columns: { id: true },
         }),
         ctx.db.query.albums.findFirst({
@@ -486,41 +489,138 @@ export const entryRouter = router({
       return getFullEntry(ctx.db, entry.id);
     }),
 
-  /** Paginated published entries for a user, newest first. */
+  /**
+   * A member's log: published entries by the day they listened, or the day they logged it when no
+   * listening date was set. Each comes with its tracks in album order, for the small rating graph.
+   */
   listUserEntries: publicProcedure
     .input(listUserEntriesSchema)
     .query(async ({ input, ctx }) => {
       const user = await ctx.db.query.users.findFirst({
-        where: ilike(users.username, input.username),
+        where: usernameIs(input.username),
         columns: { id: true },
       });
       if (!user) throw new TRPCError({ code: "NOT_FOUND", message: "User not found" });
 
+      const offset = input.cursor ?? 0;
       const rows = await ctx.db.query.albumEntries.findMany({
-        where: and(
-          eq(albumEntries.userId, user.id),
-          eq(albumEntries.status, "published"),
-          input.cursor
-            ? lt(albumEntries.publishedAt, new Date(input.cursor))
-            : undefined
-        ),
-        orderBy: [desc(albumEntries.publishedAt)],
+        where: and(eq(albumEntries.userId, user.id), eq(albumEntries.status, "published")),
+        orderBy: [
+          desc(sql`coalesce(${albumEntries.listenedAt}::timestamp, ${albumEntries.publishedAt})`),
+          desc(albumEntries.publishedAt),
+          desc(albumEntries.id),
+        ],
         limit: input.limit + 1,
+        offset,
+        columns: { id: true, albumId: true, overallRating: true, reviewBody: true, listenedAt: true, publishedAt: true },
         with: {
-          album: { with: { artist: true } },
+          album: {
+            columns: { spotifyId: true, title: true, coverUrl: true },
+            with: { artist: { columns: { name: true } } },
+          },
         },
       });
 
       const hasMore = rows.length > input.limit;
-      const items = hasMore ? rows.slice(0, -1) : rows;
-      const lastItem = items.at(-1);
+      const page = hasMore ? rows.slice(0, input.limit) : rows;
+      if (page.length === 0) return { items: [], nextCursor: undefined };
+
+      const [trackRows, ratingRows] = await Promise.all([
+        ctx.db
+          .select({ id: tracks.id, title: tracks.title, albumId: tracks.albumId })
+          .from(tracks)
+          .where(inArray(tracks.albumId, page.map((e) => e.albumId)))
+          .orderBy(asc(tracks.discNumber), asc(tracks.trackNumber)),
+        ctx.db
+          .select({ trackId: ratings.targetId, rating: ratings.rating })
+          .from(ratings)
+          .where(and(inArray(ratings.albumEntryId, page.map((e) => e.id)), eq(ratings.targetType, "track"))),
+      ]);
+      // One entry per album per member, so a track can only have one rating here.
+      const ratingByTrack = new Map(ratingRows.map((r) => [r.trackId, r.rating]));
 
       return {
-        items,
-        nextCursor:
-          hasMore && lastItem?.publishedAt
-            ? lastItem.publishedAt.toISOString()
-            : undefined,
+        items: page.map(({ albumId, reviewBody, ...entry }) => ({
+          ...entry,
+          reviewSnippet: reviewBody ? reviewBody.slice(0, 280) : null,
+          tracks: trackRows
+            .filter((t) => t.albumId === albumId)
+            .map((t) => ({ id: t.id, title: t.title, rating: ratingByTrack.get(t.id) ?? null })),
+        })),
+        nextCursor: hasMore ? offset + input.limit : undefined,
+      };
+    }),
+
+  /** What a member rates highest, and how their track ratings spread. Published entries only. */
+  getTopRated: publicProcedure
+    .input(getTopRatedSchema)
+    .query(async ({ input, ctx }) => {
+      const user = await ctx.db.query.users.findFirst({
+        where: usernameIs(input.username),
+        columns: { id: true },
+      });
+      if (!user) throw new TRPCError({ code: "NOT_FOUND", message: "User not found" });
+
+      const ratedTracks = and(
+        eq(albumEntries.userId, user.id),
+        eq(albumEntries.status, "published"),
+        eq(ratings.targetType, "track")
+      );
+
+      const [topAlbums, rankedTracks, spread] = await Promise.all([
+        ctx.db.query.albumEntries.findMany({
+          where: and(
+            eq(albumEntries.userId, user.id),
+            eq(albumEntries.status, "published"),
+            isNotNull(albumEntries.overallRating)
+          ),
+          orderBy: [desc(albumEntries.overallRating), desc(albumEntries.publishedAt)],
+          limit: 5,
+          columns: { id: true, overallRating: true },
+          with: {
+            album: { columns: { title: true, coverUrl: true }, with: { artist: { columns: { name: true } } } },
+          },
+        }),
+
+        // Among equal ratings, take one track from each album before a second from any,
+        // so one album full of 5s doesn't fill the whole list.
+        ctx.db
+          .select({
+            id: tracks.id,
+            title: tracks.title,
+            entryId: albumEntries.id,
+            rating: ratings.rating,
+            albumTitle: albums.title,
+            artistName: artists.name,
+            coverUrl: albums.coverUrl,
+          })
+          .from(ratings)
+          .innerJoin(albumEntries, eq(albumEntries.id, ratings.albumEntryId))
+          .innerJoin(tracks, eq(tracks.id, ratings.targetId))
+          .innerJoin(albums, eq(albums.id, tracks.albumId))
+          .innerJoin(artists, eq(artists.id, albums.artistId))
+          .where(ratedTracks)
+          .orderBy(
+            desc(ratings.rating),
+            sql`row_number() over (partition by ${albums.id}, ${ratings.rating} order by ${tracks.discNumber}, ${tracks.trackNumber})`,
+            desc(albumEntries.publishedAt)
+          )
+          .limit(5),
+
+        ctx.db
+          .select({ rating: ratings.rating, count: sql<number>`COUNT(*)::int` })
+          .from(ratings)
+          .innerJoin(albumEntries, eq(albumEntries.id, ratings.albumEntryId))
+          .where(ratedTracks)
+          .groupBy(ratings.rating),
+      ]);
+
+      const countByRating = new Map(spread.map((r) => [r.rating, r.count]));
+      return {
+        topAlbums,
+        topTracks: rankedTracks,
+        /** Track ratings given at each half star, 0.5 up to 5. */
+        spread: Array.from({ length: 10 }, (_, i) => countByRating.get(i + 1) ?? 0),
       };
     }),
 

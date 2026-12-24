@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { HalfStarRating } from "@/components/rating/HalfStarRating";
+import { favouriteScore } from "@/components/entry/TrackBars";
 import { cn, formatRating } from "@/lib/utils";
 
 export type EntryTrack = {
@@ -10,15 +11,6 @@ export type EntryTrack = {
   discNumber: number;
   rating: number | null;
 };
-
-/**
- * The top score, if it picks out favourites: gold only means something when a few tracks share it.
- * Null when nothing is rated or more than three tracks tie.
- */
-export function favouriteScore(tracks: EntryTrack[]): number | null {
-  const top = Math.max(0, ...tracks.map((t) => t.rating ?? 0));
-  return top > 0 && tracks.filter((t) => t.rating === top).length <= 3 ? top : null;
-}
 
 /** Every track on the album with this member's rating; tracks they skipped say so. */
 export function EntryTracklist({ tracks }: { tracks: EntryTrack[] }) {
