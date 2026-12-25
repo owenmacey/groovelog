@@ -146,7 +146,7 @@ export const commentRouter = router({
       if (parentId && !(await lockThread(tx, parentId))) throw new TRPCError({ code: "NOT_FOUND", message: GONE });
       const [comment] = await tx
         .insert(entryComments)
-        .values({ entryId: entry.id, userId: ctx.user.id, parentId, body: input.body, createdAt: new Date() })
+        .values({ entryId: entry.id, userId: ctx.user.id, parentId, replyToUserId: target?.userId ?? null, body: input.body, createdAt: new Date() })
         .returning({ id: entryComments.id });
       return comment!;
     });

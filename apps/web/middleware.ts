@@ -36,6 +36,7 @@ export const config = {
     "/welcome",
     "/invite",
     "/reports",
+    "/activity",
     "/login",
     "/register",
   ],

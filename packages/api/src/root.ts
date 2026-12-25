@@ -1,4 +1,5 @@
 import { router } from "./trpc";
+import { activityRouter } from "./routers/activity";
 import { authRouter } from "./routers/auth";
 import { catalogRouter } from "./routers/catalog";
 import { commentRouter } from "./routers/comment";
@@ -10,6 +11,7 @@ import { feedRouter } from "./routers/feed";
 import { onboardingRouter } from "./routers/onboarding";
 
 export const appRouter = router({
+  activity: activityRouter,
   auth: authRouter,
   catalog: catalogRouter,
   comment: commentRouter,

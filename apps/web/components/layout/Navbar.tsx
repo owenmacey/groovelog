@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Search, Menu, X, Rss, Users, PenLine, UserPlus, LayoutGrid, Flag } from "lucide-react";
+import { Search, Menu, X, Rss, Users, PenLine, UserPlus, LayoutGrid, Flag, Bell } from "lucide-react";
 import { redesignFonts } from "@/lib/fonts";
 import { trpc } from "@/lib/trpc";
 import { UserAvatar } from "@/components/social/UserAvatar";
@@ -17,6 +17,8 @@ export function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   // Only the owner's account has this, so nobody else's bar changes.
   const { data: reports = 0 } = trpc.moderation.count.useQuery(undefined, { enabled: user?.isAdmin === true });
+
+  const { data: hasNew = false } = trpc.activity.hasNew.useQuery(undefined, { enabled: !!user, refetchOnWindowFocus: true });
 
   const logoutMutation = trpc.auth.logout.useMutation({
     onSuccess: async () => {
@@ -51,7 +53,7 @@ export function Navbar() {
             <span className="font-display text-xl font-semibold text-text-primary">
               Groovelog
             </span>
-            <span className="text-[10px] font-body tracking-wide text-text-tertiary leading-none">
+            <span className="text-[10px] font-body tracking-wide text-text-tertiary leading-none max-[374px]:hidden">
               beta
             </span>
           </Link>
@@ -104,6 +106,15 @@ export function Navbar() {
             </Link>
             {user ? (
               <>
+                <Link
+                  href="/activity"
+                  aria-label={hasNew ? "Activity, something new" : "Activity"}
+                  onClick={closeMenu}
+                  className="relative flex h-8 w-8 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-bg-elevated hover:text-text-primary"
+                >
+                  <Bell className="h-5 w-5" aria-hidden />
+                  {hasNew && <span className="absolute right-0.5 top-0.5 h-3 w-3 rounded-full border-2 border-bg-base bg-[#F0443A]" />}
+                </Link>
                 <Link href={`/user/${user.username}`} className="flex-shrink-0" onClick={closeMenu}>
                   <UserAvatar user={user} size="sm" />
                 </Link>
@@ -238,7 +249,8 @@ function NavLink({
     <Link
       href={href}
       className={cn(
-        "flex items-center gap-1.5 rounded-md px-3 py-1.5",
+        // Between lg and xl there isn't room for the icons as well.
+        "flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 xl:px-3 max-xl:[&_svg]:hidden",
         "text-sm text-text-secondary hover:text-text-primary hover:bg-bg-elevated",
         "transition-colors",
         className

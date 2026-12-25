@@ -24,7 +24,7 @@ pnpm 9 monorepo with Turborepo. Node 20+.
 ### Web app routes (`apps/web/app`)
 - `/`: landing page (`page.tsx`, data from `lib/landing.ts`).
 - `(auth)/login`, `(auth)/register`: auth pages with a shared split layout (cover wall + form).
-- `(app)/feed`, `following`, `drafts`, `settings`: members only (see middleware).
+- `(app)/feed`, `following`, `drafts`, `settings`, `activity`: members only (see middleware). `(app)/reports` is the owner's only.
 - `(app)/search` is the **Browse** page: a wall of covers until something is typed.
 - `(app)/user/[username]`, `entry/[id]`, `album/[id]`, `track/[id]`, `artist/[id]`, `search`: **public**, readable logged out.
 - `api/auth/[...all]` (Better Auth), `api/trpc/[trpc]`, `api/upload` (Vercel Blob avatars).
@@ -32,11 +32,11 @@ pnpm 9 monorepo with Turborepo. Node 20+.
 `apps/web/middleware.ts` only checks for the Better Auth session cookie (`better-auth.session_token`, or `__Secure-` prefixed in production). It redirects logged-out visitors away from members-only routes and logged-in visitors away from `/login` and `/register`.
 
 ### Data model (`packages/db/src/schema.ts`)
-`users`, `sessions`, `accounts`, `verifications` (Better Auth), `follows`, `artists`, `albums`, `tracks`, `album_entries`, `ratings`, `entry_likes`, `feed_events`.
+`users`, `sessions`, `accounts`, `verifications` (Better Auth), `follows`, `artists`, `albums`, `tracks`, `album_entries`, `ratings`, `entry_likes`, `entry_comments`, `comment_likes`, `comment_reports`, `feed_events`.
 
 - An **album entry** (`album_entries`) is one user's log of one album: `status` draft|published, `overallRating`, `reviewBody`, `listenedAt`, `publishedAt`. One per user per album.
 - **Ratings** (`ratings`) have `targetType` track|album and an optional `albumEntryId`.
-- **Ratings are stored as integers 1–10 and shown as 0.5–5 stars** (value / 2). `HalfStarRating` in `components/rating` handles display and input.
+- **Ratings are stored as integers 1–10 and shown as 0.5–5 stars** (value / 2). In `components/rating`, `HalfStarRating` shows a rating and `RatingInput` takes one.
 - **The overall album rating is its own number, never just the average of the track ratings.** UI may show the track average beside it, labelled as such. The owner confirmed this.
 - **Albums are what people rate; songs are rated only as part of logging their album** (owner's decision, Dec 2026). There is no way to rate a song on its own, and publishing needs an overall album rating (track ratings stay optional). A few old loose track ratings (`albumEntryId` null) remain in production: they don't count on profiles, and `getOrCreateDraft` folds them in when that album is logged.
 - Catalog rows (albums, tracks, artists) are cached copies of Spotify data, keyed by `spotifyId`.
@@ -93,7 +93,7 @@ The full rules are in `PRODUCT.md`. The essentials, plus feedback the owner gave
 
 ## Redesign plan and status
 
-**Phases 1, 2 and 3 are finished and on `main`; Phase 4 is built on `redesign/phase-4-catalog`** and waits for the owner's yes before it goes to `main` (check `git log origin/main` to see whether that has happened). **After it: comments on reviews** (see below), then Phase 5. Start each on a new branch off an up-to-date `main`. Pushing to `main` deploys to production, so always ask first.
+**Phases 1 to 4 are finished and live. Comments, reports, bans and the Activity page are built on `feat/comments`** and wait for the owner's yes before going to `main` (check `git log origin/main`). **The live database needs the new tables and columns before that code is deployed**; see the comments section. Then Phase 5. Start each on a new branch off an up-to-date `main`. Pushing to `main` deploys to production, so always ask first.
 
 ### Phase 1: landing page and public pages (DONE)
 Commits `80a802c` and `166aab9`.
@@ -139,7 +139,7 @@ The first-run flow from `PRODUCT.md`: **create account → music preferences →
 - The username form and the followers pop-up still have the old rounded styling (Phase 5).
 - The local demo account has made-up entries (ids `demo_*`) for testing.
 
-### Phase 4: album, song, artist pages, browse and the feed (BUILT)
+### Phase 4: album, song, artist pages, browse and the feed (DONE, live)
 - **Ratings:** averages come from published entries only (`packages/api/src/lib/community.ts`): album scores from `album_entries.overall_rating`, song scores from `ratings` attached to a published entry.
 - **Album page** (`app/(app)/album/[id]`): community rating beside yours, members' ratings and reviews with Like buttons (reviews first, then most liked), tracklist with averages. `/album/<id>?log=1` opens the editor straight away. The editor (`components/entry/EntryEditor.tsx`) saves as you go, one save at a time, and deletes a draft that was opened and left empty. Publishing needs an overall rating.
 - **Song and artist pages:** songs show who rated them and link to the album for rating. Artist pages split albums from singles and EPs.
@@ -150,8 +150,16 @@ The first-run flow from `PRODUCT.md`: **create account → music preferences →
 - **Feed** (`feed.list`, `components/feed/`): reads entries directly, not `feed_events` (still written, no longer read). Every post has the same frame. The owner disliked mixed cover sizes ("not cohesive") and wants the name, rating and words to lead: phones get a full-width cover, wide screens a 17rem cover beside the text. Three or more albums rated without a review, with no break over six hours, share one post (`FeedGroup`), best first, up to 12 covers. Following leaves out your own entries.
 - **Likes** (`components/entry/LikeButton.tsx`) should be easy to find anywhere a review is shown.
 
-### Comments on reviews (agreed, not started)
-Needs new tables. Members only, a maximum length, no links, a posting limit, and the word filter (`lib/moderation.ts`; ordinary swearing is fine, slurs, threats and harassment are not). Authors can delete their own comments and review owners can delete any on their review. A Report button hides a comment until the owner has checked it on a private page with delete and ban.
+### Comments, reports, bans and Activity (BUILT on `feat/comments`)
+- **Comments** (`routers/comment.ts`, `lib/comments.ts`, `app/(app)/entry/[id]/Comments.tsx`): on published entries, one level of replies (answering a reply joins the same thread). 500 characters, no links, word filter, 5 in 10 minutes and 50 a day. Authors edit and delete their own; entry owners delete any on their entry. A deleted comment with replies keeps its place with its words erased.
+- **Anything that counts or lists comments must skip `hidden_at` and `deleted_at` rows.**
+- **Reports:** one report hides a comment (10 reports a day each) until the owner decides on `/reports` (Keep, Delete, Delete and ban). A kept comment can't be hidden again unless it's edited. A reported comment its author deletes stays on `/reports` until cleared.
+- **The owner** is `users.is_admin`, set by hand in the database for `maceyballer`. Never decide it from the username, which can change hands.
+- **Bans** are `users.banned_at`. Anything that creates or changes public content must use `postingProcedure` (`trpc.ts`), not `protectedProcedure`; deleting your own things stays allowed.
+- **Activity** (`routers/activity.ts`, `/activity`, the bell in the navbar): read straight from likes, comments and follows, so nothing is stored twice. `users.activity_seen_at` decides what is new. The dots are red (owner's choice).
+- **Rating stars:** `RatingInput` is for choosing a rating (whole strip is one slider, tap or slide), `HalfStarRating` only shows one.
+- **Going live:** first add to Neon: tables `entry_comments`, `comment_likes`, `comment_reports`; columns `users.is_admin`, `users.banned_at`, `users.activity_seen_at`; index `entry_likes_entry_id_idx`. Then deploy, then set `is_admin` for the owner. Full-row `users` queries, including login, fail if the columns are missing.
+- The Terms and Privacy pages describe all of this; keep them in step.
 
 ### Phase 5: settings, auth polish and the design system
 Restyle settings and drafts. Make the redesign fonts global and remove the old ones. Write a new `DESIGN.md` from the code (Impeccable `document` command) to replace the outdated root `design.md`.

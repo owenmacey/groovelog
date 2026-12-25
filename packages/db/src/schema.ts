@@ -91,6 +91,8 @@ export const users = pgTable("users", {
   isAdmin: boolean("is_admin").default(false).notNull(),
   /** Set while someone is banned from posting. */
   bannedAt: timestamp("banned_at", { mode: "date" }),
+  /** Anything on the Activity page after this is new to them. */
+  activitySeenAt: timestamp("activity_seen_at", { mode: "date" }).defaultNow().notNull(),
 });
 
 // ─── Better Auth tables ───────────────────────────────────────────────────────
@@ -285,7 +287,7 @@ export const entryLikes = pgTable(
       .references(() => albumEntries.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.entryId] })]
+  (t) => [primaryKey({ columns: [t.userId, t.entryId] }), index("entry_likes_entry_id_idx").on(t.entryId)]
 );
 
 // ─── Comments ─────────────────────────────────────────────────────────────────
@@ -307,6 +309,8 @@ export const entryComments = pgTable(
     editedAt: timestamp("edited_at", { mode: "date" }),
     /** The comment that started the thread. Null for that comment; replies never nest further. */
     parentId: text("parent_id").references((): AnyPgColumn => entryComments.id, { onDelete: "cascade" }),
+    /** Whose comment this answers, so they can be told. */
+    replyToUserId: text("reply_to_user_id").references(() => users.id, { onDelete: "set null" }),
     /** Reported, and waiting for the owner to look at it. */
     hiddenAt: timestamp("hidden_at", { mode: "date" }),
     /** The owner checked it and kept it, so reports no longer hide it. An edit clears this. */
@@ -318,6 +322,7 @@ export const entryComments = pgTable(
     index("entry_comments_entry_created_idx").on(t.entryId, t.createdAt),
     index("entry_comments_user_created_idx").on(t.userId, t.createdAt),
     index("entry_comments_parent_idx").on(t.parentId),
+    index("entry_comments_reply_to_idx").on(t.replyToUserId),
   ]
 );
 

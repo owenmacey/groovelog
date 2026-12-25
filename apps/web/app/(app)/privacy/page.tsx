@@ -19,8 +19,9 @@ export default function PrivacyPage() {
             <strong>Your profile:</strong> a bio and profile picture, if you add them.
           </li>
           <li>
-            <strong>What you do on Groovelog:</strong> albums you log, ratings, reviews, drafts, likes, who you follow, and the
-            artists and genres you pick when you sign up (used to suggest albums).
+            <strong>What you do on Groovelog:</strong> albums you log, ratings, reviews, drafts, comments, likes, who you
+            follow, comments you report, when you last opened your Activity page, and the artists and genres you pick when you
+            sign up (used to suggest albums).
           </li>
           <li>
             <strong>Sign-in details:</strong> a cookie that keeps you logged in, and, with each sign-in session, your IP address
@@ -36,8 +37,15 @@ export default function PrivacyPage() {
       <Section title="What’s public">
         <p>
           <strong>Public:</strong> your username, display name, profile picture, bio, published entries (ratings, track ratings
-          and reviews), and who you follow and who follows you. Anyone can see these, logged in or not, and search engines may
+          and reviews), your comments, how many likes something has, and who you follow and who follows you. Anyone can see these, logged in or not, and search engines may
           show them.
+        </p>
+        <p>
+          <strong>Seen by the person it’s about:</strong> when you like someone’s entry or comment, they can see that it was you.
+        </p>
+        <p>
+          <strong>Seen only by the person who runs Groovelog:</strong> which comments you’ve reported. The person you report
+          is told that someone reported them, not who.
         </p>
         <p>
           <strong>Private:</strong> your email address, password, drafts, the artists and genres you picked at sign-up, and
@@ -49,6 +57,7 @@ export default function PrivacyPage() {
         <ul>
           <li>to run Groovelog: your log, your profile, feeds, and album suggestions;</li>
           <li>to keep accounts secure and keep out spam and bots;</li>
+          <li>to check reported comments and block accounts that break the rules;</li>
           <li>to contact you about your account if we need to.</li>
         </ul>
         <p>
@@ -81,8 +90,14 @@ export default function PrivacyPage() {
 
       <Section title="How long it’s kept">
         <p>
+          When you delete a comment, its words are erased. If people have replied to it, the page says a comment was deleted
+          there. If it had been reported, we keep a copy until we’ve checked it, which nobody else can see. When you edit a
+          comment, the earlier version isn’t kept.
+        </p>
+        <p>
           Your information is kept for as long as you have an account. Sign-in sessions expire on their own. If you ask for your
-          account to be deleted, your account and everything you’ve posted are deleted, apart from anything we have to keep by law.
+          account to be deleted, your account and everything you’ve posted are deleted, along with other people’s comments on your
+          entries and replies to your comments, apart from anything we have to keep by law.
         </p>
       </Section>
 

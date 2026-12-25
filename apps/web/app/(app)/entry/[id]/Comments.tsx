@@ -45,11 +45,14 @@ export function Comments({ entryId, by }: { entryId: string; by: string | null }
   );
   const count = query.data?.pages[0]?.count ?? 0;
 
-  // The page is filled in after it opens, so a link to #comments has to scroll itself.
+  // The page is filled in after it opens, so a link to #comments, or to one comment, has to scroll itself.
   const sectionRef = useRef<HTMLElement>(null);
   const loaded = !query.isLoading;
   useEffect(() => {
-    if (loaded && window.location.hash === "#comments") sectionRef.current?.scrollIntoView();
+    const { hash } = window.location;
+    if (!loaded || !/^#comment(s$|-)/.test(hash)) return;
+    // One from further back isn't on the page yet, so start at the top of the comments.
+    (document.getElementById(hash.slice(1)) ?? sectionRef.current)?.scrollIntoView();
   }, [loaded]);
 
   return (
@@ -220,7 +223,7 @@ function ShownComment({
   });
 
   return (
-    <div className={cn("grid gap-x-3", small ? "grid-cols-[1.75rem_minmax(0,1fr)]" : "grid-cols-[2.5rem_minmax(0,1fr)]")}>
+    <div id={`comment-${comment.id}`} className={cn("grid scroll-mt-20 gap-x-3", small ? "grid-cols-[1.75rem_minmax(0,1fr)]" : "grid-cols-[2.5rem_minmax(0,1fr)]")}>
       <Link href={`/user/${user.username}`} tabIndex={-1} aria-hidden="true">
         <UserAvatar user={user} size={small ? "sm" : "md"} />
       </Link>
