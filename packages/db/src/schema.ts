@@ -283,6 +283,44 @@ export const entryLikes = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.entryId] })]
 );
 
+// ─── Comments ─────────────────────────────────────────────────────────────────
+
+export const entryComments = pgTable(
+  "entry_comments",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => createId()),
+    entryId: text("entry_id")
+      .notNull()
+      .references(() => albumEntries.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    body: varchar("body", { length: 500 }).notNull(),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+    editedAt: timestamp("edited_at", { mode: "date" }),
+  },
+  (t) => [
+    index("entry_comments_entry_created_idx").on(t.entryId, t.createdAt),
+    index("entry_comments_user_created_idx").on(t.userId, t.createdAt),
+  ]
+);
+
+export const commentLikes = pgTable(
+  "comment_likes",
+  {
+    commentId: text("comment_id")
+      .notNull()
+      .references(() => entryComments.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.commentId, t.userId] })]
+);
+
 // ─── Feed Events ──────────────────────────────────────────────────────────────
 
 export const feedEvents = pgTable(
@@ -396,6 +434,11 @@ export const entryLikesRelations = relations(entryLikes, ({ one }) => ({
     fields: [entryLikes.entryId],
     references: [albumEntries.id],
   }),
+}));
+
+export const entryCommentsRelations = relations(entryComments, ({ one }) => ({
+  user: one(users, { fields: [entryComments.userId], references: [users.id] }),
+  entry: one(albumEntries, { fields: [entryComments.entryId], references: [albumEntries.id] }),
 }));
 
 export const userMusicPreferencesRelations = relations(userMusicPreferences, ({ one }) => ({

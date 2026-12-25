@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { HalfStarRating } from "@/components/rating/HalfStarRating";
+import { RatingInput } from "@/components/rating/RatingInput";
 import { UserAvatar } from "@/components/social/UserAvatar";
 import { DayOneBadge } from "@/components/social/DayOneBadge";
 import { cn, formatDay, formatDurationMs, formatRating } from "@/lib/utils";
@@ -38,21 +39,31 @@ export function TrackRows({
         {visible.map((t) => (
           <li
             key={t.id}
-            className="grid grid-cols-[2rem_minmax(0,1fr)_auto] sm:grid-cols-[2rem_minmax(0,1fr)_auto_3.5rem] items-center gap-x-3 min-h-11 border-b border-border-default"
+            className={cn(
+              "grid sm:grid-cols-[2rem_minmax(0,1fr)_auto_3.5rem] items-center gap-x-3 min-h-11 border-b border-border-default",
+              onRate ? "grid-cols-[2rem_minmax(0,1fr)]" : "grid-cols-[2rem_minmax(0,1fr)_auto]"
+            )}
           >
-            <span className="font-mono text-xs text-text-secondary tabular-nums">{String(t.trackNumber).padStart(2, "0")}</span>
+            <span className={cn("font-mono text-xs text-text-secondary tabular-nums", onRate && "pt-2.5 sm:pt-0")}>{String(t.trackNumber).padStart(2, "0")}</span>
             <span
               className={cn(
                 "truncate text-[15px]",
+                onRate && "pt-2.5 sm:pt-0",
                 t.rating !== null && t.rating === top && top > 0 ? "text-accent-gold font-semibold" : "text-text-primary"
               )}
             >
               {t.title}
             </span>
             {onRate ? (
-              <HalfStarRating value={t.rating} onChange={(raw) => onRate(t.id, raw)} size="md" />
+              // On phones the stars get their own line, so they can be big enough for a thumb.
+              <RatingInput
+                label={`Your rating for ${t.title}`}
+                value={t.rating}
+                onChange={(raw) => onRate(t.id, raw)}
+                className="col-start-2 -ml-1 pb-1.5 sm:col-start-auto sm:ml-0 sm:pb-0"
+              />
             ) : (
-              <HalfStarRating value={t.rating} readOnly size="sm" />
+              <HalfStarRating value={t.rating} size="sm" />
             )}
             <span className="hidden sm:block font-mono text-xs text-text-secondary text-right tabular-nums">
               {formatDurationMs(t.durationMs)}
@@ -86,7 +97,7 @@ export function ScoreBlock({ overall, trackAvg, rated, total, showStars = true }
           ) : (
             <span className="text-2xl font-semibold leading-none text-text-secondary">Not yet</span>
           )}
-          {showStars && overall !== null && <HalfStarRating value={overall} readOnly size="md" />}
+          {showStars && overall !== null && <HalfStarRating value={overall} size="md" />}
         </div>
       </div>
       <div className="pb-1">
@@ -163,9 +174,9 @@ export function TrySheet({ album }: { album: TryAlbum }) {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-sm text-text-secondary">Have a go. Nothing here is saved.</p>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-3">
           <span className="text-sm font-medium text-text-primary">Your overall</span>
-          <HalfStarRating value={overall} onChange={setOverall} size="lg" />
+          <RatingInput label="Your overall rating" value={overall} onChange={setOverall} size="album" />
         </div>
       </div>
 

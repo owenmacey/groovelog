@@ -6,6 +6,7 @@ import Link from "next/link";
 import { X } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { HalfStarRating } from "@/components/rating/HalfStarRating";
+import { RatingInput } from "@/components/rating/RatingInput";
 import { ScoreBlock, TrackRows, average } from "@/components/landing/EntrySheet";
 import type { SheetTrack } from "@/components/landing/EntrySheet";
 import { Button } from "@/components/ui/Button";
@@ -160,7 +161,7 @@ export function AlbumSheet({
                   <p className="text-[15px] font-semibold text-text-primary">Your overall rating</p>
                   <p className="mt-0.5 text-sm text-text-secondary">Your verdict on the whole album, separate from the tracks.</p>
                 </div>
-                <HalfStarRating value={overall} onChange={setOverall} size="lg" />
+                <RatingInput label="Your overall rating" value={overall} onChange={setOverall} size="album" />
               </div>
 
               {details.isLoading ? (
@@ -248,7 +249,7 @@ function SavedState({
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-text-secondary">
           {overall !== null && (
             <span className="inline-flex items-center gap-2">
-              <HalfStarRating value={overall} readOnly size="md" />
+              <HalfStarRating value={overall} size="md" />
               <span className="font-mono text-sm text-accent-gold">{formatRating(overall)}</span>
             </span>
           )}

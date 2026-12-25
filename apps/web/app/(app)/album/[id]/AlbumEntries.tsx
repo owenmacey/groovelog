@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CommentLink } from "@/components/entry/CommentLink";
 import { LikeButton } from "@/components/entry/LikeButton";
 import { DayOneBadge } from "@/components/social/DayOneBadge";
 import { UserAvatar } from "@/components/social/UserAvatar";
@@ -30,7 +31,7 @@ export function AlbumEntries({ spotifyId }: { spotifyId: string }) {
   return (
     <>
       <ul className="divide-y divide-border-default border-y border-border-default">
-        {entries.map(({ id, user, overallRating, reviewBody, listenedAt, publishedAt, likeCount, isLiked }) => {
+        {entries.map(({ id, user, overallRating, reviewBody, listenedAt, publishedAt, likeCount, isLiked, commentCount }) => {
           const day = listenedAt ?? publishedAt;
           return (
             <li key={id} className="group relative grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3 py-4 sm:gap-x-4">
@@ -53,7 +54,7 @@ export function AlbumEntries({ spotifyId }: { spotifyId: string }) {
                   {overallRating !== null && (
                     <div className="flex shrink-0 items-center gap-2 pt-0.5 text-[15px] font-semibold text-text-primary">
                       <span aria-hidden="true">
-                        <HalfStarRating value={overallRating} readOnly size="sm" />
+                        <HalfStarRating value={overallRating} size="sm" />
                       </span>
                       <span className="sr-only">Rated </span>
                       {formatRating(overallRating)}
@@ -65,11 +66,12 @@ export function AlbumEntries({ spotifyId }: { spotifyId: string }) {
                     {reviewBody}
                   </p>
                 )}
-                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2">
                   <LikeButton entryId={id} isLiked={isLiked} likeCount={likeCount} by={user.displayName} className="relative z-10" />
+                  <CommentLink entryId={id} count={commentCount} by={user.displayName} className="relative z-10" />
                   <Link
                     href={`/entry/${id}`}
-                    className="text-sm text-text-secondary underline-offset-4 after:absolute after:inset-0 group-hover:underline"
+                    className="ml-2 text-sm text-text-secondary underline-offset-4 after:absolute after:inset-0 group-hover:underline"
                   >
                     {reviewBody ? "Read the whole entry" : "See the entry"}
                     <span className="sr-only">, by {user.displayName}</span>

@@ -87,3 +87,20 @@ export function checkContent(text: string, kind: "text" | "name" = "text"): bool
   }
   return true;
 }
+
+const LINK = new RegExp(
+  [
+    /https?:\s*\/\//,
+    /\bwww\.[a-z0-9]/,
+    // Endings that aren't words, so a missing space ("great album.Live version") isn't taken for a link.
+    /\b[a-z0-9-]+\.(com|net|org|io|gg|tv|ly|app|dev|xyz|biz|ru|cn|co\.uk)\b/,
+    // Any other address with a page after it: "youtu.be/abc", "t.co/abc".
+    /\b[a-z0-9-]+\.[a-z]{2,}\/[a-z0-9]/,
+  ]
+    .map((r) => r.source)
+    .join("|"),
+  "i"
+);
+
+/** Whether the text has a web address in it. */
+export const hasLink = (text: string) => LINK.test(text);

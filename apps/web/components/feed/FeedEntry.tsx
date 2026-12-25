@@ -2,6 +2,7 @@ import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@groovelog/api";
+import { CommentLink } from "@/components/entry/CommentLink";
 import { LikeButton } from "@/components/entry/LikeButton";
 import { favouriteScore } from "@/components/entry/TrackBars";
 import { HalfStarRating } from "@/components/rating/HalfStarRating";
@@ -18,7 +19,7 @@ type Entry = Extract<Post, { kind: "entry" }>["entry"];
  * On wide screens the cover moves to the side, so the person, their rating and their words lead.
  */
 export function FeedEntry({ entry }: { entry: Entry }) {
-  const { id, user, album, overallRating, reviewBody, publishedAt, likeCount, isLiked, tracks } = entry;
+  const { id, user, album, overallRating, reviewBody, publishedAt, likeCount, isLiked, commentCount, tracks } = entry;
   const review = reviewBody?.trim();
   const favourite = tracks.length >= 3 ? favouriteScore(tracks) : null;
   const favourites = tracks.filter((t) => t.rating === favourite).map((t) => t.title);
@@ -52,8 +53,8 @@ export function FeedEntry({ entry }: { entry: Entry }) {
           {overallRating !== null && (
             <div className="flex shrink-0 items-center gap-2 pt-1 font-semibold text-text-primary md:mt-4 md:gap-3.5 md:pt-0 md:font-display md:text-4xl md:font-bold md:leading-none md:tracking-[-0.02em]">
               <span aria-hidden className="md:order-last">
-                <HalfStarRating value={overallRating} readOnly size="sm" className="md:hidden" />
-                <HalfStarRating value={overallRating} readOnly size="lg" className="hidden md:inline-flex" />
+                <HalfStarRating value={overallRating} size="sm" className="md:hidden" />
+                <HalfStarRating value={overallRating} size="lg" className="hidden md:inline-flex" />
               </span>
               <span className="sr-only">Rated </span>
               {formatRating(overallRating)}
@@ -69,9 +70,10 @@ export function FeedEntry({ entry }: { entry: Entry }) {
           </p>
         )}
 
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 md:mt-6">
+        <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-2 md:mt-6">
           <LikeButton entryId={id} isLiked={isLiked} likeCount={likeCount} by={user.displayName} />
-          <Link href={`/entry/${id}`} className="text-sm text-text-secondary underline-offset-4 hover:text-text-primary hover:underline">
+          <CommentLink entryId={id} count={commentCount} by={user.displayName} />
+          <Link href={`/entry/${id}`} className="ml-2 text-sm text-text-secondary underline-offset-4 hover:text-text-primary hover:underline">
             {review ? "Read the whole entry" : "See the entry"}
             <span className="sr-only">
               , {album.title} by {user.displayName}

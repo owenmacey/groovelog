@@ -51,7 +51,7 @@ export default async function JoinPage({ params }: Props) {
                 </div>
                 {e.overallRating !== null && (
                   <div className="mt-1.5">
-                    <HalfStarRating value={e.overallRating} readOnly size="sm" />
+                    <HalfStarRating value={e.overallRating} size="sm" />
                   </div>
                 )}
               </li>

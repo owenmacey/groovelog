@@ -32,7 +32,7 @@ export function FeedGroup({ group }: { group: Group }) {
               {overallRating !== null && (
                 <div className="mt-2.5 flex items-center gap-2 font-semibold text-text-primary md:text-lg">
                   <span aria-hidden>
-                    <HalfStarRating value={overallRating} readOnly size="sm" />
+                    <HalfStarRating value={overallRating} size="sm" />
                   </span>
                   {/* Three covers across a phone leave room for the stars alone. */}
                   <span className="sr-only md:not-sr-only">

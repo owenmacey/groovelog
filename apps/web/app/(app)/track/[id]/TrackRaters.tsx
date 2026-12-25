@@ -32,7 +32,7 @@ export function TrackRaters({ spotifyId }: { spotifyId: string }) {
               </span>
               <span className="flex shrink-0 items-center gap-2 text-[15px] font-semibold text-text-primary">
                 <span aria-hidden="true">
-                  <HalfStarRating value={rating} readOnly size="sm" />
+                  <HalfStarRating value={rating} size="sm" />
                 </span>
                 <span className="sr-only">Rated </span>
                 {formatRating(rating)}

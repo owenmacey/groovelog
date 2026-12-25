@@ -12,7 +12,7 @@ export function MemberScore({ avgRating, ratingCount }: { avgRating: number; rat
         </span>
         <div>
           <span aria-hidden="true">
-            <HalfStarRating value={Math.round(avgRating)} readOnly size="md" />
+            <HalfStarRating value={Math.round(avgRating)} size="md" />
           </span>
           <p className="text-sm text-text-secondary">
             from {formatCount(ratingCount)} {ratingCount === 1 ? "member" : "members"}

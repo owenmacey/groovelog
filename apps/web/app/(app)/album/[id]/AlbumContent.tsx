@@ -109,7 +109,7 @@ export function AlbumContent({ spotifyId, autoLog = false }: { spotifyId: string
         {logged.overallRating !== null && (
           <div className="mt-1.5 flex items-center gap-2.5 text-lg font-bold text-text-primary">
             <span aria-hidden="true">
-              <HalfStarRating value={logged.overallRating} readOnly size="md" />
+              <HalfStarRating value={logged.overallRating} size="md" />
             </span>
             {formatRating(logged.overallRating)}
           </div>

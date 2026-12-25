@@ -70,7 +70,7 @@ function LogRow({ entry }: { entry: LogEntry }) {
           {entry.overallRating !== null && (
             <span className="flex items-center gap-2 text-[15px] font-semibold text-accent-gold">
               <span aria-hidden="true">
-                <HalfStarRating value={entry.overallRating} readOnly size="sm" />
+                <HalfStarRating value={entry.overallRating} size="sm" />
               </span>
               <span className="sr-only">Overall </span>
               {formatRating(entry.overallRating)}

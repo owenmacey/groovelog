@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { ShareCardButton } from "@/components/share/ShareCardDialog";
 import { trpc } from "@/lib/trpc";
 import { formatDay } from "@/lib/utils";
+import { Comments } from "./Comments";
 import { EntrySkeleton } from "./EntrySkeleton";
 import { EntryTracklist } from "./EntryTracklist";
 import { TrackGraph } from "./TrackGraph";
@@ -184,8 +185,10 @@ export function EntryContent({ entryId }: { entryId: string }) {
             </section>
           )}
 
+          {isPublished && <Comments entryId={entryId} by={isOwner ? null : user.displayName} />}
+
           {entry.tracks.length > 0 && (
-            <section className="mt-10">
+            <section className="mt-12">
               <h2 className="mb-3 font-display text-xl font-bold tracking-[-0.01em]">Track by track</h2>
               <EntryTracklist tracks={entry.tracks} />
             </section>

@@ -47,7 +47,7 @@ export function EntryTracklist({ tracks }: { tracks: EntryTrack[] }) {
                     ) : (
                       <span className="flex items-center gap-3">
                         <span aria-hidden="true">
-                          <HalfStarRating value={t.rating} readOnly size="sm" />
+                          <HalfStarRating value={t.rating} size="sm" />
                         </span>
                         <span className={cn("w-7 text-right text-[15px] font-semibold", isTop ? "text-accent-gold" : "text-text-primary")}>
                           {formatRating(t.rating)}

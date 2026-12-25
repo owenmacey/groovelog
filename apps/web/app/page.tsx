@@ -92,7 +92,7 @@ function Diary({ rows, owner }: { rows: DiaryRow[]; owner: { username: string; d
                     </span>
                   </span>
                   <span className="hidden sm:flex flex-col items-end gap-1">
-                    <HalfStarRating value={r.overallRating} readOnly size="sm" />
+                    <HalfStarRating value={r.overallRating} size="sm" />
                     {r.trackRatingCount > 0 && (
                       <span className="text-xs text-text-secondary">{r.trackRatingCount} tracks rated</span>
                     )}
@@ -128,7 +128,7 @@ function Reviews({ reviews }: { reviews: ReviewCard[] }) {
               <div className="mt-5 flex items-center gap-2.5">
                 <UserAvatar user={r.user} size="xs" />
                 <span className="text-sm text-text-secondary">@{r.user.username}</span>
-                <HalfStarRating value={r.overallRating} readOnly size="sm" className="ml-auto" />
+                <HalfStarRating value={r.overallRating} size="sm" className="ml-auto" />
               </div>
             </Link>
           ))}

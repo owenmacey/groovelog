@@ -76,6 +76,7 @@ export const feedRouter = router({
           columns: { id: true, overallRating: true, reviewBody: true, publishedAt: true },
           extras: {
             // entry_likes is named by hand: inside this query Drizzle points every column object at album_entries.
+            commentCount: sql<number>`(select count(*)::int from entry_comments ec where ec.entry_id = ${albumEntries.id})`.as("comment_count"),
             likeCount: sql<number>`(select count(*)::int from entry_likes el where el.entry_id = ${albumEntries.id})`.as("like_count"),
             isLiked: sql<boolean>`exists (select 1 from entry_likes el where el.entry_id = ${albumEntries.id} and el.user_id = ${viewerId}::text)`.as("is_liked"),
           },

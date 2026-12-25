@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@groovelog/api";
 import { ScoreBlock, average } from "@/components/landing/EntrySheet";
-import { HalfStarRating } from "@/components/rating/HalfStarRating";
+import { RatingInput } from "@/components/rating/RatingInput";
 import { Button } from "@/components/ui/Button";
 import { trpc } from "@/lib/trpc";
 import { AutoSaveIndicator, type SaveStatus } from "./AutoSaveIndicator";
@@ -176,7 +176,7 @@ export function EntryEditor({
           <h3 className="text-[15px] font-semibold text-text-primary">Your overall rating</h3>
           <p className="mt-0.5 text-sm text-text-secondary">Your verdict on the whole album, separate from the tracks.</p>
         </div>
-        <HalfStarRating value={details.overallRating} onChange={(raw) => change({ overallRating: raw })} size="lg" />
+        <RatingInput label="Your overall rating" value={details.overallRating} onChange={(raw) => change({ overallRating: raw })} size="album" />
       </div>
       <ScoreBlock
         overall={details.overallRating}

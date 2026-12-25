@@ -576,6 +576,7 @@ export const entryRouter = router({
         columns: { id: true, overallRating: true, reviewBody: true, listenedAt: true, publishedAt: true },
         extras: {
           likeCount: likeCount.as("like_count"),
+          commentCount: sql<number>`(select count(*)::int from entry_comments ec where ec.entry_id = ${albumEntries.id})`.as("comment_count"),
           isLiked: sql<boolean>`exists (select 1 from entry_likes el where el.entry_id = ${albumEntries.id} and el.user_id = ${viewerId}::text)`.as("is_liked"),
         },
         with: { user: { columns: publicUserColumns } },

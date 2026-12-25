@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { HalfStarRating } from "@/components/rating/HalfStarRating";
+import { RatingInput } from "@/components/rating/RatingInput";
 
 export interface TrackItem {
   id: string;
@@ -35,18 +35,27 @@ export function TrackRatingsList({
               .map((t) => {
                 const rating = ratings.get(t.spotifyId) ?? null;
                 return (
-                  <li key={t.spotifyId} className="flex min-h-12 items-center gap-x-2 border-b border-border-default sm:gap-x-3">
-                    <span className="w-6 shrink-0 font-mono text-xs tabular-nums text-text-secondary sm:w-7">
+                  <li
+                    key={t.spotifyId}
+                    // On phones the stars get their own line, so they can be big enough for a thumb.
+                    className="grid min-h-12 grid-cols-[1.5rem_minmax(0,1fr)_2rem] items-center gap-x-2 border-b border-border-default sm:grid-cols-[1.75rem_minmax(0,1fr)_auto_2rem] sm:gap-x-3"
+                  >
+                    <span className="font-mono text-xs tabular-nums text-text-secondary">
                       {String(t.trackNumber).padStart(2, "0")}
                     </span>
-                    <span className="min-w-0 flex-1 break-words py-2 text-[15px] leading-snug text-text-primary">{t.title}</span>
-                    <HalfStarRating value={rating} onChange={(raw) => onRate(t.spotifyId, raw)} size="md" className="shrink-0" />
+                    <span className="min-w-0 break-words py-2 text-[15px] leading-snug text-text-primary">{t.title}</span>
+                    <RatingInput
+                      label={`Your rating for ${t.title}`}
+                      value={rating}
+                      onChange={(raw) => onRate(t.spotifyId, raw)}
+                      className="col-start-2 row-start-2 -ml-1 pb-1.5 sm:col-start-3 sm:row-start-1 sm:ml-0 sm:pb-0"
+                    />
                     {/* Always takes up its space, so the stars don't move when a rating appears. */}
                     <button
                       type="button"
                       aria-label={`Clear your rating for ${t.title}`}
                       onClick={() => onRate(t.spotifyId, 0)}
-                      className={`-mr-2 inline-flex h-10 w-8 shrink-0 items-center justify-center rounded-sm text-text-secondary transition-colors hover:text-text-primary ${rating === null ? "invisible" : ""}`}
+                      className={`col-start-3 row-start-1 inline-flex h-10 w-8 sm:col-start-4 items-center justify-center rounded-sm text-text-secondary transition-colors hover:text-text-primary ${rating === null ? "invisible" : ""}`}
                     >
                       <X className="h-4 w-4" aria-hidden />
                     </button>

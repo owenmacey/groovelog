@@ -1,6 +1,7 @@
 import { router } from "./trpc";
 import { authRouter } from "./routers/auth";
 import { catalogRouter } from "./routers/catalog";
+import { commentRouter } from "./routers/comment";
 import { entryRouter } from "./routers/entry";
 import { ratingRouter } from "./routers/rating";
 import { userRouter } from "./routers/user";
@@ -10,6 +11,7 @@ import { onboardingRouter } from "./routers/onboarding";
 export const appRouter = router({
   auth: authRouter,
   catalog: catalogRouter,
+  comment: commentRouter,
   entry: entryRouter,
   rating: ratingRouter,
   user: userRouter,

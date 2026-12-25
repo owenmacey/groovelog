@@ -66,7 +66,7 @@ export function TrackContent({ spotifyId }: { spotifyId: string }) {
         {userRating !== null ? (
           <div className="mt-1.5 flex items-center gap-2.5 text-lg font-bold text-text-primary">
             <span aria-hidden="true">
-              <HalfStarRating value={userRating} readOnly size="md" />
+              <HalfStarRating value={userRating} size="md" />
             </span>
             {formatRating(userRating)}
           </div>
