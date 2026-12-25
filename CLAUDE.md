@@ -93,7 +93,7 @@ The full rules are in `PRODUCT.md`. The essentials, plus feedback the owner gave
 
 ## Redesign plan and status
 
-**Phases 1 to 4 are finished and live. Comments, reports, bans and the Activity page are built on `feat/comments`** and wait for the owner's yes before going to `main` (check `git log origin/main`). **The live database needs the new tables and columns before that code is deployed**; see the comments section. Then Phase 5. Start each on a new branch off an up-to-date `main`. Pushing to `main` deploys to production, so always ask first.
+**Phases 1 to 4, and comments, reports, bans and the Activity page, are finished and live** (the last on 2026-12-25). Next is Phase 5. Start each on a new branch off an up-to-date `main`. Pushing to `main` deploys to production, so always ask first.
 
 ### Phase 1: landing page and public pages (DONE)
 Commits `80a802c` and `166aab9`.
@@ -150,7 +150,7 @@ The first-run flow from `PRODUCT.md`: **create account → music preferences →
 - **Feed** (`feed.list`, `components/feed/`): reads entries directly, not `feed_events` (still written, no longer read). Every post has the same frame. The owner disliked mixed cover sizes ("not cohesive") and wants the name, rating and words to lead: phones get a full-width cover, wide screens a 17rem cover beside the text. Three or more albums rated without a review, with no break over six hours, share one post (`FeedGroup`), best first, up to 12 covers. Following leaves out your own entries.
 - **Likes** (`components/entry/LikeButton.tsx`) should be easy to find anywhere a review is shown.
 
-### Comments, reports, bans and Activity (BUILT on `feat/comments`)
+### Comments, reports, bans and Activity (DONE, live)
 - **Comments** (`routers/comment.ts`, `lib/comments.ts`, `app/(app)/entry/[id]/Comments.tsx`): on published entries, one level of replies (answering a reply joins the same thread). 500 characters, no links, word filter, 5 in 10 minutes and 50 a day. Authors edit and delete their own; entry owners delete any on their entry. A deleted comment with replies keeps its place with its words erased.
 - **Anything that counts or lists comments must skip `hidden_at` and `deleted_at` rows.**
 - **Reports:** one report hides a comment (10 reports a day each) until the owner decides on `/reports` (Keep, Delete, Delete and ban). A kept comment can't be hidden again unless it's edited. A reported comment its author deletes stays on `/reports` until cleared.
@@ -158,7 +158,7 @@ The first-run flow from `PRODUCT.md`: **create account → music preferences →
 - **Bans** are `users.banned_at`. Anything that creates or changes public content must use `postingProcedure` (`trpc.ts`), not `protectedProcedure`; deleting your own things stays allowed.
 - **Activity** (`routers/activity.ts`, `/activity`, the bell in the navbar): read straight from likes, comments and follows, so nothing is stored twice. `users.activity_seen_at` decides what is new. The dots are red (owner's choice).
 - **Rating stars:** `RatingInput` is for choosing a rating (whole strip is one slider, tap or slide), `HalfStarRating` only shows one.
-- **Going live:** first add to Neon: tables `entry_comments`, `comment_likes`, `comment_reports`; columns `users.is_admin`, `users.banned_at`, `users.activity_seen_at`; index `entry_likes_entry_id_idx`. Then deploy, then set `is_admin` for the owner. Full-row `users` queries, including login, fail if the columns are missing.
+- **Changing the live database:** the comment tables, the new `users` columns and the owner's `is_admin` were added to Neon on 2026-12-25. For later schema changes, update Neon before deploying (with the owner's yes): full-row `users` queries, including login, fail if a column is missing.
 - The Terms and Privacy pages describe all of this; keep them in step.
 
 ### Phase 5: settings, auth polish and the design system

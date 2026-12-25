@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { trpc } from "@/lib/trpc";
 import { FilterButton } from "../search/FilterRow";
 import { FeedSkeleton } from "./FeedSkeleton";
+import { UpdateNote } from "./UpdateNote";
 
 type Scope = "following" | "everyone";
 
@@ -20,6 +21,7 @@ export function FeedContent() {
 
   return (
     <>
+      <UpdateNote />
       <div className="mb-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-5 pt-2 sm:pt-4">
         <h1 className="font-display text-3xl font-bold leading-[1.05] tracking-[-0.03em] sm:text-4xl md:text-5xl">
           {scope === "everyone" ? "Everyone’s logs" : "From people you follow"}
