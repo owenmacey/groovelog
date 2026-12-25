@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Search, Menu, X, Rss, Users, PenLine, UserPlus, LayoutGrid } from "lucide-react";
+import { Search, Menu, X, Rss, Users, PenLine, UserPlus, LayoutGrid, Flag } from "lucide-react";
 import { redesignFonts } from "@/lib/fonts";
 import { trpc } from "@/lib/trpc";
 import { UserAvatar } from "@/components/social/UserAvatar";
@@ -15,6 +15,8 @@ import { toast } from "sonner";
 export function Navbar() {
   const { data: user } = trpc.auth.me.useQuery();
   const [menuOpen, setMenuOpen] = useState(false);
+  // Only the owner's account has this, so nobody else's bar changes.
+  const { data: reports = 0 } = trpc.moderation.count.useQuery(undefined, { enabled: user?.isAdmin === true });
 
   const logoutMutation = trpc.auth.logout.useMutation({
     onSuccess: async () => {
@@ -78,6 +80,13 @@ export function Navbar() {
                   <UserPlus className="h-3.5 w-3.5" />
                   Invite
                 </NavLink>
+                {user.isAdmin && (
+                  <NavLink href="/reports">
+                    <Flag className="h-3.5 w-3.5" />
+                    Reports
+                    {reports > 0 && <span className="font-semibold tabular-nums text-text-primary">{reports}</span>}
+                  </NavLink>
+                )}
               </>
             )}
           </nav>
@@ -171,6 +180,13 @@ export function Navbar() {
               <MobileNavLink href="/invite" onClick={closeMenu}>
                 <UserPlus className="h-4 w-4 shrink-0" />
                 Invite friends
+              </MobileNavLink>
+            )}
+            {user?.isAdmin && (
+              <MobileNavLink href="/reports" onClick={closeMenu}>
+                <Flag className="h-4 w-4 shrink-0" />
+                Reports
+                {reports > 0 && <span className="font-semibold tabular-nums text-text-primary">{reports}</span>}
               </MobileNavLink>
             )}
 

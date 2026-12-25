@@ -1,5 +1,8 @@
 import { put } from "@vercel/blob";
+import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { getAuth } from "@groovelog/api/auth";
+import { getDb, users } from "@groovelog/db";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -10,6 +13,11 @@ const EXT: Record<string, string> = {
 };
 
 export async function POST(request: Request) {
+  const session = await getAuth().api.getSession({ headers: request.headers });
+  if (!session) return NextResponse.json({ error: "Log in to upload a photo." }, { status: 401 });
+  const user = await getDb().query.users.findFirst({ where: eq(users.id, session.user.id), columns: { bannedAt: true } });
+  if (!user || user.bannedAt) return NextResponse.json({ error: "Your account is blocked from posting." }, { status: 403 });
+
   const formData = await request.formData();
   const file = formData.get("file");
 

@@ -12,6 +12,7 @@ import {
   primaryKey,
   index,
   uniqueIndex,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
@@ -86,6 +87,10 @@ export const users = pgTable("users", {
   spotifyId: varchar("spotify_id", { length: 100 }).unique(),
   isDayOne: boolean("is_day_one").default(false).notNull(),
   usernameChangedAt: timestamp("username_changed_at"),
+  /** Can open /reports. Only ever set by hand in the database, and tied to the account, not the username. */
+  isAdmin: boolean("is_admin").default(false).notNull(),
+  /** Set while someone is banned from posting. */
+  bannedAt: timestamp("banned_at", { mode: "date" }),
 });
 
 // ─── Better Auth tables ───────────────────────────────────────────────────────
@@ -300,11 +305,34 @@ export const entryComments = pgTable(
     body: varchar("body", { length: 500 }).notNull(),
     createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
     editedAt: timestamp("edited_at", { mode: "date" }),
+    /** The comment that started the thread. Null for that comment; replies never nest further. */
+    parentId: text("parent_id").references((): AnyPgColumn => entryComments.id, { onDelete: "cascade" }),
+    /** Reported, and waiting for the owner to look at it. */
+    hiddenAt: timestamp("hidden_at", { mode: "date" }),
+    /** The owner checked it and kept it, so reports no longer hide it. An edit clears this. */
+    keptAt: timestamp("kept_at", { mode: "date" }),
+    /** Deleted but still needed: it has replies under it, or the owner hasn't checked the report yet. */
+    deletedAt: timestamp("deleted_at", { mode: "date" }),
   },
   (t) => [
     index("entry_comments_entry_created_idx").on(t.entryId, t.createdAt),
     index("entry_comments_user_created_idx").on(t.userId, t.createdAt),
+    index("entry_comments_parent_idx").on(t.parentId),
   ]
+);
+
+export const commentReports = pgTable(
+  "comment_reports",
+  {
+    commentId: text("comment_id")
+      .notNull()
+      .references(() => entryComments.id, { onDelete: "cascade" }),
+    reporterId: text("reporter_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.commentId, t.reporterId] }), index("comment_reports_reporter_created_idx").on(t.reporterId, t.createdAt)]
 );
 
 export const commentLikes = pgTable(
@@ -436,9 +464,15 @@ export const entryLikesRelations = relations(entryLikes, ({ one }) => ({
   }),
 }));
 
-export const entryCommentsRelations = relations(entryComments, ({ one }) => ({
+export const entryCommentsRelations = relations(entryComments, ({ one, many }) => ({
+  reports: many(commentReports),
   user: one(users, { fields: [entryComments.userId], references: [users.id] }),
   entry: one(albumEntries, { fields: [entryComments.entryId], references: [albumEntries.id] }),
+}));
+
+export const commentReportsRelations = relations(commentReports, ({ one }) => ({
+  comment: one(entryComments, { fields: [commentReports.commentId], references: [entryComments.id] }),
+  reporter: one(users, { fields: [commentReports.reporterId], references: [users.id] }),
 }));
 
 export const userMusicPreferencesRelations = relations(userMusicPreferences, ({ one }) => ({

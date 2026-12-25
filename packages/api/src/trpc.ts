@@ -2,7 +2,8 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import type { FetchCreateContextFnOptions } from "@trpc/server/adapters/fetch";
 import superjson from "superjson";
 import { ZodError } from "zod";
-import { getDb } from "@groovelog/db";
+import { eq } from "drizzle-orm";
+import { getDb, users } from "@groovelog/db";
 import { getRedis } from "./lib/redis";
 import { getAuth } from "./lib/auth";
 
@@ -65,3 +66,19 @@ const isAuthed = t.middleware(({ ctx, next }) => {
 
 export const publicProcedure = t.procedure;
 export const protectedProcedure = t.procedure.use(isAuthed);
+
+export const BANNED_MESSAGE = "Your account is blocked from posting. If you think that’s a mistake, write to the address in our Terms of Service.";
+
+/** For anything other people can see. Logged in, and not banned. Read fresh each time, so a ban works straight away. */
+export const postingProcedure = protectedProcedure.use(async ({ ctx, next }) => {
+  const user = await ctx.db.query.users.findFirst({ where: eq(users.id, ctx.user.id), columns: { bannedAt: true } });
+  if (!user || user.bannedAt) throw new TRPCError({ code: "FORBIDDEN", message: BANNED_MESSAGE });
+  return next();
+});
+
+/** The owner's account only. Everyone else is told there's nothing here. */
+export const adminProcedure = protectedProcedure.use(async ({ ctx, next }) => {
+  const user = await ctx.db.query.users.findFirst({ where: eq(users.id, ctx.user.id), columns: { isAdmin: true } });
+  if (!user?.isAdmin) throw new TRPCError({ code: "NOT_FOUND" });
+  return next();
+});

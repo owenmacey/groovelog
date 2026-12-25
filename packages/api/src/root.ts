@@ -3,6 +3,7 @@ import { authRouter } from "./routers/auth";
 import { catalogRouter } from "./routers/catalog";
 import { commentRouter } from "./routers/comment";
 import { entryRouter } from "./routers/entry";
+import { moderationRouter } from "./routers/moderation";
 import { ratingRouter } from "./routers/rating";
 import { userRouter } from "./routers/user";
 import { feedRouter } from "./routers/feed";
@@ -13,6 +14,7 @@ export const appRouter = router({
   catalog: catalogRouter,
   comment: commentRouter,
   entry: entryRouter,
+  moderation: moderationRouter,
   rating: ratingRouter,
   user: userRouter,
   feed: feedRouter,

@@ -27,7 +27,7 @@ import {
   unpublishEntrySchema,
   updateDraftSchema,
 } from "@groovelog/validators";
-import { protectedProcedure, publicProcedure, router } from "../trpc";
+import { protectedProcedure, publicProcedure, router, postingProcedure } from "../trpc";
 import { getSpotifyClient } from "../lib/spotify";
 import { upsertAlbum, upsertArtist, upsertTrack } from "./catalog";
 import type { SpotifyTrackSimple } from "../lib/spotify";
@@ -126,7 +126,7 @@ export const entryRouter = router({
    * Returns the user's existing entry for an album (draft or published),
    * or creates a new draft. Always ensures the album is in the catalog first.
    */
-  getOrCreateDraft: protectedProcedure
+  getOrCreateDraft: postingProcedure
     .input(getOrCreateDraftSchema)
     .mutation(async ({ input, ctx }) => {
       // Ensure album + tracks are in the DB. Skip Spotify if already fully loaded.
@@ -217,7 +217,7 @@ export const entryRouter = router({
     }),
 
   /** Auto-save endpoint. Updates text/rating/date fields on a draft or published entry. */
-  updateDraft: protectedProcedure
+  updateDraft: postingProcedure
     .input(updateDraftSchema)
     .mutation(async ({ input, ctx }) => {
       const entry = await assertOwner(ctx.db, input.entryId, ctx.user.id);
@@ -258,7 +258,7 @@ export const entryRouter = router({
     }),
 
   /** Upserts a track rating linked to this entry. rating=0 deletes it. */
-  rateTrack: protectedProcedure
+  rateTrack: postingProcedure
     .input(rateTrackSchema)
     .mutation(async ({ input, ctx }) => {
       const entry = await assertOwner(ctx.db, input.entryId, ctx.user.id);
@@ -314,7 +314,7 @@ export const entryRouter = router({
     }),
 
   /** Publishes an entry. Emits entry_published or entry_updated feed event. */
-  publish: protectedProcedure
+  publish: postingProcedure
     .input(publishEntrySchema)
     .mutation(async ({ input, ctx }) => {
       const entry = await assertOwner(ctx.db, input.entryId, ctx.user.id);
@@ -576,7 +576,7 @@ export const entryRouter = router({
         columns: { id: true, overallRating: true, reviewBody: true, listenedAt: true, publishedAt: true },
         extras: {
           likeCount: likeCount.as("like_count"),
-          commentCount: sql<number>`(select count(*)::int from entry_comments ec where ec.entry_id = ${albumEntries.id})`.as("comment_count"),
+          commentCount: sql<number>`(select count(*)::int from entry_comments ec where ec.entry_id = ${albumEntries.id} and ec.hidden_at is null and ec.deleted_at is null)`.as("comment_count"),
           isLiked: sql<boolean>`exists (select 1 from entry_likes el where el.entry_id = ${albumEntries.id} and el.user_id = ${viewerId}::text)`.as("is_liked"),
         },
         with: { user: { columns: publicUserColumns } },
@@ -816,7 +816,7 @@ export const entryRouter = router({
     }),
 
   /** Toggles a like on a published entry. Returns the new liked state. */
-  like: protectedProcedure
+  like: postingProcedure
     .input(likeEntrySchema)
     .mutation(async ({ input, ctx }) => {
       const entry = await ctx.db.query.albumEntries.findFirst({

@@ -9,7 +9,7 @@ import {
   searchUsersSchema,
   changeUsernameSchema,
 } from "@groovelog/validators";
-import { router, publicProcedure, protectedProcedure } from "../trpc";
+import { router, publicProcedure, postingProcedure } from "../trpc";
 import { publicUserColumns } from "../lib/public-user";
 import { usernameIs } from "../lib/username";
 import { checkContent } from "../lib/moderation";
@@ -92,7 +92,7 @@ export const userRouter = router({
       };
     }),
 
-  follow: protectedProcedure
+  follow: postingProcedure
     .input(followUserSchema)
     .mutation(async ({ input, ctx }) => {
       if (input.userId === ctx.user.id) {
@@ -228,7 +228,7 @@ export const userRouter = router({
       };
     }),
 
-  updateProfile: protectedProcedure
+  updateProfile: postingProcedure
     .input(updateProfileSchema)
     .mutation(async ({ input, ctx }) => {
       if (input.displayName !== undefined && !checkContent(input.displayName, "name")) {
@@ -255,7 +255,7 @@ export const userRouter = router({
       return updated;
     }),
 
-  changeUsername: protectedProcedure
+  changeUsername: postingProcedure
     .input(changeUsernameSchema)
     .mutation(async ({ input, ctx }) => {
       const normalizedUsername = input.username.toLowerCase();

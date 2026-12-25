@@ -3,6 +3,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import type { inferRouterOutputs } from "@trpc/server";
+import type { AppRouter } from "@groovelog/api";
 import { formatDistanceToNow } from "date-fns";
 import { Heart } from "lucide-react";
 import { toast } from "sonner";
@@ -10,8 +12,18 @@ import { COMMENT_MAX } from "@groovelog/validators";
 import { DayOneBadge } from "@/components/social/DayOneBadge";
 import { UserAvatar } from "@/components/social/UserAvatar";
 import { Button } from "@/components/ui/Button";
+import { LEGAL } from "@/lib/legal";
 import { trpc } from "@/lib/trpc";
 import { cn, formatCount } from "@/lib/utils";
+
+type ApiError = { message: string; data?: { code: string } | null } | null;
+
+/** What the server said, unless it broke or couldn't be reached. */
+const errorText = (err: ApiError, otherwise: string) => (err?.data && err.data.code !== "INTERNAL_SERVER_ERROR" ? err.message : otherwise);
+
+type ThreadData = inferRouterOutputs<AppRouter>["comment"]["list"]["items"][number];
+type AnyComment = ThreadData["replies"][number];
+type CommentData = Extract<AnyComment, { state: "shown" }>;
 
 /** Marks everything that shows a comment count as out of date. */
 function useRefreshComments(entryId: string) {
@@ -65,11 +77,19 @@ export function Comments({ entryId, by }: { entryId: string; by: string | null }
           {comments.length > 0 && (
             <ul className="mt-2 divide-y divide-border-default">
               {comments.map((c) => (
-                <Comment key={c.id} comment={c} entryId={entryId} />
+                <Thread key={c.id} thread={c} entryId={entryId} />
               ))}
             </ul>
           )}
-          {me ? (
+          {me?.bannedAt ? (
+            <p className="mt-4 text-text-secondary">
+              Your account is blocked from posting. If you think that’s a mistake, write to{" "}
+              <a href={`mailto:${LEGAL.contactEmail}`} className="text-text-primary underline underline-offset-4">
+                {LEGAL.contactEmail}
+              </a>
+              .
+            </p>
+          ) : me ? (
             <CommentForm entryId={entryId} me={me} first={count === 0} by={by} />
           ) : (
             !meLoading && <LoggedOut count={count} />
@@ -95,28 +115,102 @@ function LoggedOut({ count }: { count: number }) {
   );
 }
 
-type CommentData = {
-  id: string;
-  body: string;
-  createdAt: Date;
-  editedAt: Date | null;
-  likeCount: number;
-  isLiked: boolean;
-  isMine: boolean;
-  canDelete: boolean;
-  user: { username: string; displayName: string; avatarUrl: string | null; isDayOne: boolean };
-};
-
 const action =
   "inline-flex h-9 items-center gap-1.5 rounded-sm px-2 text-sm text-text-secondary underline-offset-4 transition-colors hover:text-text-primary";
 
-function Comment({ comment, entryId }: { comment: CommentData; entryId: string }) {
-  const { user } = comment;
-  const [mode, setMode] = useState<"read" | "edit" | "delete">("read");
+/** A comment and the replies to it. */
+function Thread({ thread, entryId }: { thread: ThreadData; entryId: string }) {
+  const [replyingTo, setReplyingTo] = useState<CommentData | null>(null);
+  const refresh = useRefreshComments(entryId);
+  const create = trpc.comment.create.useMutation({
+    onSuccess: async () => {
+      await refresh();
+      setReplyingTo(null);
+    },
+  });
+  const startReply = (comment: CommentData) => {
+    create.reset();
+    setReplyingTo(comment);
+  };
+  const cancel = () => {
+    create.reset();
+    setReplyingTo(null);
+  };
+
+  return (
+    <li className="py-4">
+      <Comment comment={thread} entryId={entryId} onReply={startReply} />
+      {(thread.replies.length > 0 || replyingTo) && (
+        <div className="ml-[3.25rem] mt-2 border-l border-border-default pl-3 sm:pl-4">
+          {thread.replies.length > 0 && (
+            <ul>
+              {thread.replies.map((reply) => (
+                <li key={reply.id} className="py-2">
+                  <Comment comment={reply} entryId={entryId} onReply={startReply} small />
+                </li>
+              ))}
+            </ul>
+          )}
+          {replyingTo && (
+            <div className="py-2">
+              <CommentBox
+                key={replyingTo.id}
+                label={`Your reply to ${replyingTo.user.displayName}`}
+                placeholder={`Reply to ${replyingTo.user.displayName}`}
+                // Replies all sit in one list, so answering one of them says who it's for.
+                initial={replyingTo.id === thread.id ? "" : `@${replyingTo.user.username} `}
+                submitLabel="Reply"
+                mutation={create}
+                onSubmit={(body) => create.mutate({ entryId, body, replyTo: replyingTo.id })}
+                onCancel={cancel}
+              />
+            </div>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function Comment({ comment, ...rest }: { comment: AnyComment; entryId: string; onReply: (comment: CommentData) => void; small?: boolean }) {
+  // Still there because people replied to it.
+  if (comment.state !== "shown") {
+    return (
+      <p className="text-text-secondary">
+        {comment.state === "deleted" ? "This comment was deleted." : "This comment was reported and is hidden until it’s been checked."}
+      </p>
+    );
+  }
+  return <ShownComment comment={comment} {...rest} />;
+}
+
+function ShownComment({
+  comment,
+  entryId,
+  onReply,
+  small = false,
+}: {
+  comment: CommentData;
+  entryId: string;
+  onReply: (comment: CommentData) => void;
+  small?: boolean;
+}) {
+  const { user, underReview } = comment;
+  const { data: me } = trpc.auth.me.useQuery();
+  const canPost = me && !me.bannedAt && !underReview;
+  const [mode, setMode] = useState<"read" | "edit" | "delete" | "report">("read");
   const refresh = useRefreshComments(entryId);
   const remove = trpc.comment.delete.useMutation({
     onSuccess: refresh,
     onError: () => toast.error("That comment didn’t delete. Try again in a minute."),
+  });
+  const report = trpc.comment.report.useMutation({
+    onSuccess: async ({ hidden }) => {
+      toast.success(hidden ? "Thanks. It’s hidden until it’s been checked." : "Thanks. That one has already been checked, and it’s staying up.");
+      setMode("read");
+      await refresh();
+    },
+    onError: (err) => toast.error(errorText(err, "That report didn’t send. Try again in a minute.")),
   });
   const edit = trpc.comment.edit.useMutation({
     onSuccess: async () => {
@@ -126,9 +220,9 @@ function Comment({ comment, entryId }: { comment: CommentData; entryId: string }
   });
 
   return (
-    <li className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3 py-4">
+    <div className={cn("grid gap-x-3", small ? "grid-cols-[1.75rem_minmax(0,1fr)]" : "grid-cols-[2.5rem_minmax(0,1fr)]")}>
       <Link href={`/user/${user.username}`} tabIndex={-1} aria-hidden="true">
-        <UserAvatar user={user} size="md" />
+        <UserAvatar user={user} size={small ? "sm" : "md"} />
       </Link>
       <div className="min-w-0">
         <div className="flex items-center gap-1.5 text-sm text-text-secondary">
@@ -160,6 +254,20 @@ function Comment({ comment, entryId }: { comment: CommentData; entryId: string }
         ) : (
           <p className="mt-1 whitespace-pre-line break-words text-base leading-relaxed text-text-primary">{comment.body}</p>
         )}
+        {underReview && (
+          <p className="mt-1.5 text-sm text-text-secondary">Someone reported this. Only you can see it until it’s been checked.</p>
+        )}
+        {mode === "report" && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="mr-1 w-full text-sm text-text-secondary">Report this comment? It’ll be hidden until it’s been checked.</span>
+            <Button variant="danger" size="sm" className="rounded-sm" loading={report.isPending} onClick={() => report.mutate({ commentId: comment.id })}>
+              Report
+            </Button>
+            <Button variant="ghost" size="sm" className="rounded-sm" onClick={() => setMode("read")}>
+              Cancel
+            </Button>
+          </div>
+        )}
         {mode === "delete" && (
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <span className="mr-1 text-sm text-text-secondary">Delete this comment?</span>
@@ -173,8 +281,13 @@ function Comment({ comment, entryId }: { comment: CommentData; entryId: string }
         )}
         {mode === "read" && (
           <div className="-ml-2 mt-1 flex flex-wrap items-center gap-x-1">
-            <CommentLike comment={comment} onSaved={refresh} />
-            {comment.isMine && (
+            {!underReview && <CommentLike comment={comment} onSaved={refresh} />}
+            {canPost && (
+              <button type="button" aria-label={`Reply to ${user.displayName}`} onClick={() => onReply(comment)} className={action}>
+                Reply
+              </button>
+            )}
+            {canPost && comment.isMine && (
               <button type="button" aria-label="Edit your comment" onClick={() => setMode("edit")} className={action}>
                 Edit
               </button>
@@ -184,10 +297,15 @@ function Comment({ comment, entryId }: { comment: CommentData; entryId: string }
                 Delete
               </button>
             )}
+            {canPost && !comment.isMine && (
+              <button type="button" aria-label={`Report ${user.displayName}’s comment`} onClick={() => setMode("report")} className={action}>
+                Report
+              </button>
+            )}
           </div>
         )}
       </div>
-    </li>
+    </div>
   );
 }
 
@@ -206,9 +324,9 @@ function CommentLike({ comment, onSaved }: { comment: CommentData; onSaved: () =
       await onSaved();
       setChosen(null);
     },
-    onError: () => {
+    onError: (err) => {
       setChosen(null);
-      toast.error("That like didn’t save. Try again in a minute.");
+      toast.error(errorText(err, "That like didn’t save. Try again in a minute."));
     },
   });
 
@@ -289,11 +407,11 @@ function CommentBox({
   mutation: {
     isPending: boolean;
     isError: boolean;
-    error: { message: string; data?: { code: string } | null } | null;
+    error: ApiError;
     reset: () => void;
   };
   onSubmit: (body: string) => void;
-  /** Given when changing a comment that's already there. */
+  /** Given for boxes that open when asked for: changing a comment, or replying to one. */
   onCancel?: () => void;
 }) {
   const id = useId();
@@ -302,11 +420,11 @@ function CommentBox({
   const { isError, error, isPending } = mutation;
   const left = COMMENT_MAX - text.trim().length;
   const ready = text.trim() !== "" && left >= 0 && !isPending;
-  const editing = onCancel !== undefined;
+  const opened = onCancel !== undefined;
 
-  // Editing starts with the cursor at the end of what's there.
+  // Starts with the cursor at the end of what's there.
   useEffect(() => {
-    if (!editing) return;
+    if (!opened) return;
     boxRef.current?.focus();
     boxRef.current?.setSelectionRange(initial.length, initial.length);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -326,7 +444,7 @@ function CommentBox({
       <textarea
         ref={boxRef}
         id={id}
-        rows={text || editing ? 3 : 1}
+        rows={text || opened ? 3 : 1}
         value={text}
         placeholder={placeholder}
         aria-invalid={isError || left < 0}
@@ -348,16 +466,14 @@ function CommentBox({
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-2.5">
         <p id={`${id}-note`} role={isError ? "alert" : undefined} className={isError || left < 0 ? "text-sm text-error" : "text-sm text-text-secondary"}>
           {isError
-            ? error?.data && error.data.code !== "INTERNAL_SERVER_ERROR"
-              ? error.message
-              : `Your comment didn’t ${editing ? "save" : "post"}. Try again in a minute.`
+            ? errorText(error, "Your comment didn’t save. Try again in a minute.")
             : left < 0
               ? `${-left} too many characters`
               : left <= 100
                 ? `${left} characters left`
                 : ""}
         </p>
-        {(text || editing) && (
+        {(text || opened) && (
           <div className="ml-auto flex gap-2">
             {onCancel && (
               <Button type="button" variant="ghost" className="h-10 rounded-sm" onClick={onCancel}>

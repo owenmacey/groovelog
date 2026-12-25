@@ -59,9 +59,9 @@ export function LikeButton({
       // Fetch again on the next visit, not now: the list is sorted by likes and would jump.
       void utils.entry.listAlbumEntries.invalidate(undefined, { refetchType: "none" });
     },
-    onError: () => {
+    onError: (err) => {
       setChosen(null);
-      toast.error("That like didn’t save. Try again in a minute.");
+      toast.error(err.data?.code === "FORBIDDEN" ? err.message : "That like didn’t save. Try again in a minute.");
     },
   });
 
