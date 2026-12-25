@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { getDb, users } from "@groovelog/db";
 import { getAuth } from "@groovelog/api/auth";
 import { PageShell } from "@/components/layout/PageShell";
+import { MusicPicks } from "./MusicPicks";
 import { UsernameChangeForm } from "./UsernameChangeForm";
 
 export const metadata = { title: "Settings" };
@@ -31,6 +32,7 @@ export default async function SettingsPage() {
           currentUsername={user.username}
           usernameChangedAt={user.usernameChangedAt?.toISOString() ?? null}
         />
+        <MusicPicks />
       </div>
     </PageShell>
   );

@@ -68,7 +68,7 @@ export function WallStep({
       <div className="mx-auto max-w-7xl px-5 pb-8 pt-10 sm:px-8 sm:pt-14">
         <p className="font-mono text-xs text-text-secondary">Step 3 of 4</p>
         <h1 className="mt-3 font-display text-[2.5rem] font-bold leading-[1.02] tracking-[-0.03em] text-text-primary [text-wrap:balance] sm:text-5xl">
-          {loggedCount > 0 ? "That’s your log started." : "Pick one you’ve heard."}
+          {loggedCount === 0 ? "Pick one you’ve heard." : hasPublishedEntry ? "That’s in your log." : "That’s your log started."}
         </h1>
         <p className="mt-4 max-w-[60ch] text-base leading-relaxed text-text-secondary sm:text-lg">
           {loggedCount > 0

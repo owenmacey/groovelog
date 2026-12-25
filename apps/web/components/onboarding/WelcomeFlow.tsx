@@ -32,12 +32,15 @@ export function WelcomeFlow({
   popularArtists,
   genreTiles,
   restart = false,
+  returning = false,
 }: {
   fallback: WallAlbum[];
   popularArtists: ArtistTile[];
   genreTiles: GenreTile[];
-  /** Start at step 1 even when preferences are already saved. */
+  /** Start at step 1 even when preferences are already saved, with those filled in. */
   restart?: boolean;
+  /** Sent here from the feed because they never did this, so it says why and ends back at the feed. */
+  returning?: boolean;
 }) {
   const me = trpc.auth.me.useQuery();
   const status = trpc.onboarding.status.useQuery();
@@ -48,6 +51,8 @@ export function WelcomeFlow({
   const [loggedCount, setLoggedCount] = useState(0);
   const [picked, setPicked] = useState<PickedArtist[]>([]);
   const [genres, setGenres] = useState<string[]>([]);
+  /** What was saved before this visit. Skipping a step goes back to it rather than erasing it. */
+  const [saved, setSaved] = useState<{ picked: PickedArtist[]; genres: string[] }>({ picked: [], genres: [] });
   const [artistError, setArtistError] = useState<string | null>(null);
   const [genreError, setGenreError] = useState<string | null>(null);
   const [savedSource, setSavedSource] = useState<string | null>(null);
@@ -59,7 +64,7 @@ export function WelcomeFlow({
   const savedArtists = trpc.useQueries((t) =>
     (prefs?.artistSpotifyIds ?? []).map((id) => t.catalog.getArtist({ spotifyId: id }, { staleTime: Infinity }))
   );
-  const savedArtistsReady = savedArtists.every((q) => q.isSuccess);
+  const savedArtistsReady = savedArtists.every((q) => !q.isPending);
   useEffect(() => {
     if (step !== null) return;
     if (status.isError) {
@@ -67,17 +72,20 @@ export function WelcomeFlow({
       return;
     }
     if (!status.data) return;
-    if (!prefs || restart) {
+    if (!prefs) {
       setStep("artists");
       return;
     }
     if (!savedArtistsReady) return;
-    setPicked(
-      savedArtists.map((q) => ({ spotifyId: q.data!.artist.spotifyId, name: q.data!.artist.name, imageUrl: q.data!.artist.imageUrl }))
-    );
+    const artists = prefs.artistSpotifyIds.flatMap((id, i) => {
+      const found = savedArtists[i]?.data?.artist ?? popularArtists.find((a) => a.spotifyId === id);
+      return found ? [{ spotifyId: id, name: found.name, imageUrl: found.imageUrl }] : [];
+    });
+    setPicked(artists);
     setGenres(prefs.genres);
+    setSaved({ picked: artists, genres: prefs.genres });
     setSavedSource(prefs.source);
-    setStep("wall");
+    setStep(restart ? "artists" : "wall");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status.data, status.isError, savedArtistsReady, step]);
 
@@ -85,14 +93,15 @@ export function WelcomeFlow({
 
   async function buildWall(skipGenres = false) {
     setGenreError(null);
-    const g = skipGenres ? [] : genres;
+    const g = skipGenres ? saved.genres : genres;
     const input =
       picked.length + g.length > 0
         ? { source: "artists" as const, artistSpotifyIds: picked.map((a) => a.spotifyId), genres: g }
         : { source: "skipped" as const };
     try {
       await save.mutateAsync(input);
-      if (skipGenres) setGenres([]);
+      setGenres(g);
+      setSaved({ picked, genres: g });
       setSavedSource(input.source);
       await utils.onboarding.getWall.invalidate();
       setStep("wall");
@@ -109,15 +118,18 @@ export function WelcomeFlow({
 
   const username = me.data?.username;
   const profileHref = username ? `/user/${username}` : "/feed";
+  const endHref = returning ? "/feed" : profileHref;
 
   function toInvite() {
     if (step && step !== "invite") setBeforeInvite(step);
+    // Recorded now, not at the end: someone who skips and closes the page shouldn't be asked again.
+    complete.mutate();
     go("invite");
   }
 
   async function finish() {
     await complete.mutateAsync().catch(() => undefined);
-    window.location.assign(profileHref);
+    window.location.assign(endHref);
   }
 
   let builtFrom: string | null = null;
@@ -176,12 +188,13 @@ export function WelcomeFlow({
           picked={picked}
           onPickedChange={setPicked}
           error={artistError}
+          returning={returning}
           onNext={() => {
             setArtistError(null);
             go("genres");
           }}
           onSkip={() => {
-            setPicked([]);
+            setPicked(saved.picked);
             go("genres");
           }}
         />
@@ -216,7 +229,7 @@ export function WelcomeFlow({
       )}
 
       {step === "invite" && (
-        <InviteStep username={username ?? null} finishing={complete.isPending} onBack={() => go(beforeInvite)} onFinish={finish} />
+        <InviteStep username={username ?? null} finishing={complete.isPending} finishLabel={returning ? "Go to my feed" : "Go to my profile"} onBack={() => go(beforeInvite)} onFinish={finish} />
       )}
     </>
   );

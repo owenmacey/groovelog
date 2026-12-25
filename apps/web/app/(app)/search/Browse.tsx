@@ -92,6 +92,18 @@ export function Browse({ params, set }: { params: URLSearchParams; set: (changes
             Shuffle
           </button>
         </div>
+
+        {me && mine.isSuccess && !hasForYou && (
+          <p className="pb-4 text-sm text-text-secondary">
+            <Link
+              href="/welcome?restart"
+              className="font-semibold text-text-primary underline decoration-border-strong underline-offset-4 hover:decoration-text-primary"
+            >
+              Pick artists you like
+            </Link>{" "}
+            and this page will suggest albums for you.
+          </p>
+        )}
       </div>
 
       {loading ? (

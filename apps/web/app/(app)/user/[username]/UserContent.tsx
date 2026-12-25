@@ -16,6 +16,7 @@ import { UserListModal } from "@/components/social/UserListModal";
 import { Button } from "@/components/ui/Button";
 import { trpc } from "@/lib/trpc";
 import { formatCount, formatRating } from "@/lib/utils";
+import { MusicPicks } from "@/app/(app)/settings/MusicPicks";
 import { UsernameChangeForm } from "@/app/(app)/settings/UsernameChangeForm";
 import { EditProfileForm } from "./EditProfileForm";
 import { LogSkeleton, ProfileSkeleton } from "./ProfileSkeleton";
@@ -130,6 +131,7 @@ export function UserContent({ username }: { username: string }) {
               onSave={(values) => updateMutation.mutate(values)}
               isPending={updateMutation.isPending}
             />
+            <MusicPicks />
             <UsernameChangeForm
               currentUsername={user.username}
               usernameChangedAt={me?.usernameChangedAt?.toISOString() ?? null}

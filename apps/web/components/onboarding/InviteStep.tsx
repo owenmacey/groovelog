@@ -10,11 +10,13 @@ import { StepFooter } from "./StepFooter";
 export function InviteStep({
   username,
   finishing,
+  finishLabel,
   onBack,
   onFinish,
 }: {
   username: string | null;
   finishing: boolean;
+  finishLabel: string;
   onBack: () => void;
   onFinish: () => void;
 }) {
@@ -69,7 +71,7 @@ export function InviteStep({
         )}
       </div>
 
-      <StepFooter onBack={onBack} continueLabel="Go to my profile" canContinue loading={finishing} onContinue={onFinish}>
+      <StepFooter onBack={onBack} continueLabel={finishLabel} canContinue loading={finishing} onContinue={onFinish}>
         <p className="text-sm text-text-secondary">You can find your link any time under Invite.</p>
       </StepFooter>
     </main>

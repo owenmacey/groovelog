@@ -18,6 +18,7 @@ export function ArtistStep({
   picked,
   onPickedChange,
   error,
+  returning = false,
   onNext,
   onSkip,
 }: {
@@ -25,6 +26,8 @@ export function ArtistStep({
   picked: PickedArtist[];
   onPickedChange: (p: PickedArtist[]) => void;
   error: string | null;
+  /** Already a member, sent here from the feed. */
+  returning?: boolean;
   onNext: () => void;
   onSkip: () => void;
 }) {
@@ -63,6 +66,11 @@ export function ArtistStep({
           <p className="mt-4 max-w-[60ch] text-base leading-relaxed text-text-secondary sm:text-lg">
             Tap the artists you love. Search for anyone who isn’t here.
           </p>
+          {returning && (
+            <p className="mt-2 max-w-[60ch] text-base leading-relaxed text-text-secondary sm:text-lg">
+              Browse will use your picks to suggest albums for you. It takes about a minute, and you can skip it.
+            </p>
+          )}
 
           <div className="mt-8">
             <label className="relative block w-full max-w-xl">
