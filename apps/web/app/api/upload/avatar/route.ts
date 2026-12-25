@@ -1,5 +1,6 @@
 import { put } from "@vercel/blob";
 import { NextResponse } from "next/server";
+import { getAuth } from "@groovelog/api/auth";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -10,6 +11,9 @@ const EXT: Record<string, string> = {
 };
 
 export async function POST(request: Request) {
+  const session = await getAuth().api.getSession({ headers: request.headers });
+  if (!session) return NextResponse.json({ error: "Log in to upload a photo." }, { status: 401 });
+
   const formData = await request.formData();
   const file = formData.get("file");
 
