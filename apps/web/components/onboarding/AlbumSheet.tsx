@@ -192,7 +192,7 @@ export function AlbumSheet({
                   onChange={(e) => setReview(e.target.value)}
                   maxLength={2000}
                   rows={4}
-                  className="w-full resize-y rounded-sm border border-border-default bg-bg-elevated px-3 py-2.5 text-[15px] leading-relaxed text-text-primary placeholder:text-text-tertiary transition-colors hover:border-border-strong focus:border-border-accent focus:outline-none focus:ring-2 focus:ring-accent-gold"
+                  className="w-full resize-y rounded-sm border border-border-default bg-bg-elevated px-3 py-2.5 text-[15px] leading-relaxed text-text-primary placeholder:text-text-secondary transition-colors hover:border-border-strong focus:border-border-accent focus:outline-none focus:ring-2 focus:ring-accent-gold"
                 />
               </label>
             </div>

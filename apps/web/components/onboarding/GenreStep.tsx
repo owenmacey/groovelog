@@ -71,7 +71,7 @@ export function GenreStep({
                 placeholder="Add a genre, like city pop or drill"
                 maxLength={40}
                 disabled={full}
-                className="h-12 w-full rounded-sm border border-border-default bg-bg-elevated px-4 text-base text-text-primary placeholder:text-text-tertiary transition-colors hover:border-border-strong focus:border-border-accent focus:outline-none focus:ring-2 focus:ring-accent-gold disabled:opacity-60"
+                className="h-12 w-full rounded-sm border border-border-default bg-bg-elevated px-4 text-base text-text-primary placeholder:text-text-secondary transition-colors hover:border-border-strong focus:border-border-accent focus:outline-none focus:ring-2 focus:ring-accent-gold disabled:opacity-60"
               />
             </label>
             <button

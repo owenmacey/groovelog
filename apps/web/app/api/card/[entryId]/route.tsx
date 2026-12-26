@@ -24,7 +24,7 @@ const C = {
   line: "#25231F",
   text: "#F5EFE0",
   muted: "#9E9680",
-  dim: "#5C5847",
+  dim: "#7D7763",
   gold: "#D6A040",
 };
 

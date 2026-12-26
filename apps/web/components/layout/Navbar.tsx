@@ -51,7 +51,7 @@ export function Navbar() {
             <span className="font-display text-xl font-semibold text-text-primary">
               Groovelog
             </span>
-            <span className="text-[10px] font-body tracking-wide text-text-tertiary leading-none max-[374px]:hidden">
+            <span className="text-[10px] font-body tracking-wide text-text-secondary leading-none max-[374px]:hidden">
               beta
             </span>
           </Link>

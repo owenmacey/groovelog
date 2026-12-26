@@ -9,12 +9,13 @@ colors:
   border-strong: "rgba(255, 248, 230, 0.16)"
   text-primary: "#F5EFE0"
   text-secondary: "#9E9680"
-  text-tertiary: "#5C5847"
+  text-tertiary: "#7D7763"
   text-inverse: "#0D0C0A"
   accent-gold: "#D6A040"
   accent-gold-dim: "#9A7130"
   accent-amber: "#E8853A"
   error: "#C0442A"
+  error-text: "#E8705A"
   new-dot: "#F0443A"
 typography:
   hero:
@@ -114,10 +115,11 @@ Warm neutrals and one gold. There is no light theme.
 - **Lines** (`border-default`, `border-strong`): dividers, then hover and emphasis.
 - **Cream** (`text-primary`): headings, names and anything to read closely. Also the background of a selected filter.
 - **Muted** (`text-secondary`): supporting text. This is the dimmest colour for words people need to read.
-- **Faint** (`text-tertiary`): decoration only. It's too dark to read (about 2.6:1).
+- **Faint** (`text-tertiary`): empty stars and small icons, never words. Hint text in boxes uses the muted colour.
 
 ### Signals
-- **Red** (`error`): error messages and the final delete button.
+- **Red** (`error`): the final delete button and the border of a box with a mistake in it.
+- **Light red** (`error-text`): error messages. Tailwind's `text-error` gives this one, because the button red is too dark to read as words.
 - **New dot** (`new-dot`): the red dot for unseen activity. The owner chose red over gold.
 
 ### Named Rules
@@ -236,8 +238,3 @@ Quick and rare. Colours change in about 150ms. Covers sweep in when a wall opens
 - **Don't** use handwriting, scrapbook styling or loud abstract posters.
 - **Don't** add anything that looks AI-made or like a generic startup site.
 - **Don't** use red for anything except errors, final deletes and the new dot.
-
-### Known gaps
-These are on the site today and worth fixing. Don't copy them.
-- Red error text is a little too dark on the dark background (about 3.6:1; it should be at least 4.5:1).
-- Empty stars and placeholder text use the faint colour, so they're hard to see.

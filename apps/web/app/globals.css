@@ -17,7 +17,7 @@
   /* Text */
   --text-primary:   #F5EFE0;
   --text-secondary: #9E9680;
-  --text-tertiary:  #5C5847;
+  --text-tertiary:  #7D7763;
   --text-inverse:   #0D0C0A;
 
   /* Brand / Accent */
@@ -28,6 +28,7 @@
 
   /* Semantic */
   --error:          #C0442A;
+  --error-text:     #E8705A;
   --warning:        #D6A040;
   --success:        #6B8F71;
 

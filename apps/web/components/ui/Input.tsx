@@ -28,7 +28,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           className={cn(
             // 16px on phones: Safari zooms the page into anything smaller.
             "h-11 w-full rounded-sm border bg-bg-elevated px-3 text-[16px] text-text-primary sm:text-[15px]",
-            "placeholder:text-text-tertiary",
+            "placeholder:text-text-secondary",
             "focus:outline-none focus:ring-2 focus:ring-accent-gold focus:border-border-accent",
             error
               ? "border-error"

@@ -62,7 +62,7 @@ export function InviteContent() {
             placeholder="Name or username"
             autoComplete="off"
             autoCapitalize="none"
-            className="h-12 w-full rounded-sm border border-border-default bg-bg-elevated pl-12 pr-4 text-base text-text-primary placeholder:text-text-tertiary transition-colors hover:border-border-strong focus:border-border-accent focus:outline-none focus:ring-2 focus:ring-accent-gold"
+            className="h-12 w-full rounded-sm border border-border-default bg-bg-elevated pl-12 pr-4 text-base text-text-primary placeholder:text-text-secondary transition-colors hover:border-border-strong focus:border-border-accent focus:outline-none focus:ring-2 focus:ring-accent-gold"
           />
         </label>
 

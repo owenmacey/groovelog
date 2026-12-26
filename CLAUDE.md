@@ -168,7 +168,7 @@ The first-run flow from `PRODUCT.md`: **create account → music preferences →
 - `/login?expired=1` is reachable with a session cookie, for cookies whose session no longer exists.
 
 - **Drafts** and the followers pop-up are redesigned; the old fonts, the `.landing` class and the per-page font wrappers are gone.
-- `DESIGN.md` was written from the code. Its "Known gaps" (error text, empty stars and placeholders are too dark) are the next small fixes.
+- `DESIGN.md` was written from the code. Keep the two in step.
 
 ---
 
@@ -177,6 +177,5 @@ The first-run flow from `PRODUCT.md`: **create account → music preferences →
 - The share card and invite flow haven't been checked on the live site yet.
 - Vercel build logs warn that `BLOB_STORE_ID`, `BLOB_WEBHOOK_PUBLIC_KEY`, `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` aren't in `turbo.json` `globalEnv`. Harmless at runtime; add them to silence it.
 - **Logged-in visitors on `/` still see "Start your log" and "Log in".** The page is statically regenerated (`revalidate = 600`), so the fix is a small client component that reads `trpc.auth.me` and swaps in something like "Go to your feed". The owner was offered this but hasn't decided.
-- The empty-star colour in `HalfStarRating` has low contrast against the dark background.
 - The landing page's real-entry, log and reviews sections have only been seen with an empty local database. Check them against production data on a Vercel preview of the branch.
 - Git shows LF/CRLF warnings on some files. Harmless.
