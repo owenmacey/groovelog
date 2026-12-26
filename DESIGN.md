@@ -14,6 +14,7 @@ colors:
   accent-gold: "#D6A040"
   accent-gold-dim: "#9A7130"
   accent-amber: "#E8853A"
+  accent-sage: "#6B8F71"
   error: "#C0442A"
   error-text: "#E8705A"
   new-dot: "#F0443A"
@@ -109,6 +110,7 @@ Warm neutrals and one gold. There is no light theme.
 - **Gold** (`accent-gold`): the main button on a page, rating stars, favourite tracks, your own picks, the focus ring. It comes from the logo.
 - **Dim gold** (`accent-gold-dim`): ordinary bars in the track graph, so favourites stand out.
 - **Amber** (`accent-amber`): only for hovering over gold.
+- **Sage** (`accent-sage`): a song in someone's top five, always with the words "Top 5" or its number beside it. Nothing else.
 
 ### Neutral
 - **Base, surface, elevated** (`bg-base`, `bg-surface`, `bg-elevated`): the page, a panel on it, then a control or an image still loading.

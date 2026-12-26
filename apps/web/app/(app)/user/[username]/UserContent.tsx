@@ -115,7 +115,7 @@ export function UserContent({ username }: { username: string }) {
               <TopAlbums topAlbums={top.topAlbums} />
             </div>
             <div className="mt-14 grid gap-x-16 gap-y-12 empty:hidden sm:mt-20 md:grid-cols-2">
-              <TopTracks topTracks={top.topTracks} spread={top.spread} />
+              <TopTracks topTracks={top.topTracks} spread={top.spread} canPick={isOwnProfile} />
               <RatingSpread
                 spread={top.spread}
                 heading={isOwnProfile ? "How you rate tracks" : `How ${user.displayName} rates tracks`}

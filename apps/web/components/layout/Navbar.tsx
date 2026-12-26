@@ -159,6 +159,15 @@ export function Navbar() {
       {menuOpen && (
         <div className="lg:hidden border-t border-border-default bg-bg-base shadow-lg">
           <nav className="mx-auto max-w-7xl px-4 py-3 space-y-0.5">
+            {user && (
+              <MobileNavLink href={`/user/${user.username}`} onClick={closeMenu}>
+                {/* Pulled in a little so the names below line up with it: the photo is wider than the icons. */}
+                <span className="-mx-1">
+                  <UserAvatar user={user} size="xs" />
+                </span>
+                Profile
+              </MobileNavLink>
+            )}
             <MobileNavLink href="/search" onClick={closeMenu}>
               <LayoutGrid className="h-4 w-4 shrink-0" />
               Browse and search
@@ -173,12 +182,6 @@ export function Navbar() {
               <Users className="h-4 w-4 shrink-0" />
               People
             </MobileNavLink>
-            {user && (
-              <MobileNavLink href={`/user/${user.username}`} onClick={closeMenu}>
-                <UserAvatar user={user} size="xs" />
-                Profile
-              </MobileNavLink>
-            )}
             {user && (
               <MobileNavLink href="/drafts" onClick={closeMenu}>
                 <PenLine className="h-4 w-4 shrink-0" />

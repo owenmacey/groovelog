@@ -396,6 +396,25 @@ export const userMusicPreferences = pgTable("user_music_preferences", {
   updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull(),
 });
 
+// ─── Top tracks ───────────────────────────────────────────────────────────────
+// The songs a member has chosen for their profile, in their order. Read together with `ratings`:
+// a pick only shows while the song is still rated in a published entry.
+
+export const userTopTracks = pgTable(
+  "user_top_tracks",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** 0 to 4. Part of the key, so nobody can end up with more than five. */
+    position: smallint("position").notNull(),
+    trackId: text("track_id")
+      .notNull()
+      .references(() => tracks.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.position] }), uniqueIndex("user_top_tracks_user_track_uniq").on(t.userId, t.trackId)]
+);
+
 // ─── Relations ────────────────────────────────────────────────────────────────
 
 export const usersRelations = relations(users, ({ many }) => ({

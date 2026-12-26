@@ -10,6 +10,8 @@ export type EntryTrack = {
   trackNumber: number;
   discNumber: number;
   rating: number | null;
+  /** They chose it for the top five on their profile. */
+  inTopFive: boolean;
 };
 
 /** Every track on the album with this member's rating; tracks they skipped say so. */
@@ -37,10 +39,11 @@ export function EntryTracklist({ tracks }: { tracks: EntryTrack[] }) {
                       href={`/track/${t.spotifyId}`}
                       className={cn(
                         "py-2 text-[15px] leading-snug underline-offset-4 hover:underline",
-                        isTop ? "font-semibold text-accent-gold" : t.rating === null ? "text-text-secondary" : "text-text-primary"
+                        t.inTopFive ? "font-semibold text-accent-sage" : isTop ? "font-semibold text-accent-gold" : t.rating === null ? "text-text-secondary" : "text-text-primary"
                       )}
                     >
                       {t.title}
+                      {t.inTopFive && <span className="ml-2 whitespace-nowrap text-xs font-semibold">Top 5</span>}
                     </Link>
                     {t.rating === null ? (
                       <span className="text-sm text-text-secondary">Not rated</span>

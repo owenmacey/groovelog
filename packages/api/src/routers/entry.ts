@@ -9,6 +9,7 @@ import {
   ratings,
   tracks,
   users,
+  userTopTracks,
 } from "@groovelog/db";
 import type { DB, EntryPublishedPayload } from "@groovelog/db";
 import {
@@ -24,6 +25,8 @@ import {
   listUserEntriesSchema,
   publishEntrySchema,
   rateTrackSchema,
+  setTopTracksSchema,
+  TOP_TRACKS_MAX,
   unpublishEntrySchema,
   updateDraftSchema,
 } from "@groovelog/validators";
@@ -36,6 +39,32 @@ import { usernameIs } from "../lib/username";
 import { checkContent } from "../lib/moderation";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+
+/** Every song a member has rated in a published entry. */
+const ratedTracksOf = (userId: string) =>
+  and(eq(albumEntries.userId, userId), eq(albumEntries.status, "published"), eq(ratings.targetType, "track"));
+
+/** Those songs with what a list needs to show them, and where each sits in the member's top five, if it does. */
+function selectRatedTracks(db: DB, userId: string) {
+  return db
+    .select({
+      id: tracks.id,
+      title: tracks.title,
+      entryId: albumEntries.id,
+      rating: ratings.rating,
+      albumTitle: albums.title,
+      artistName: artists.name,
+      coverUrl: albums.coverUrl,
+      pick: userTopTracks.position,
+    })
+    .from(ratings)
+    .innerJoin(albumEntries, eq(albumEntries.id, ratings.albumEntryId))
+    .innerJoin(tracks, eq(tracks.id, ratings.targetId))
+    .innerJoin(albums, eq(albums.id, tracks.albumId))
+    .innerJoin(artists, eq(artists.id, albums.artistId))
+    .leftJoin(userTopTracks, and(eq(userTopTracks.userId, userId), eq(userTopTracks.trackId, tracks.id)))
+    .where(ratedTracksOf(userId));
+}
 
 async function getFullEntry(db: DB, entryId: string) {
   const entry = await db.query.albumEntries.findFirst({
@@ -490,10 +519,18 @@ export const entryRouter = router({
         orderBy: [asc(tracks.discNumber), asc(tracks.trackNumber)],
       });
       const ratingByTrack = new Map(entry.trackRatings.map((r) => [r.track.id, r.rating]));
+      const picks = await ctx.db.query.userTopTracks.findMany({
+        where: eq(userTopTracks.userId, entry.userId),
+        columns: { trackId: true },
+      });
+      const picked = new Set(entry.status === "published" ? picks.map((p) => p.trackId) : []);
 
       return {
         ...entry,
-        tracks: albumTracks.map((t) => ({ ...t, rating: ratingByTrack.get(t.id) ?? null })),
+        tracks: albumTracks.map((t) => {
+          const rating = ratingByTrack.get(t.id) ?? null;
+          return { ...t, rating, inTopFive: rating !== null && picked.has(t.id) };
+        }),
         likeCount,
         isLiked,
       };
@@ -705,12 +742,6 @@ export const entryRouter = router({
       });
       if (!user) throw new TRPCError({ code: "NOT_FOUND", message: "User not found" });
 
-      const ratedTracks = and(
-        eq(albumEntries.userId, user.id),
-        eq(albumEntries.status, "published"),
-        eq(ratings.targetType, "track")
-      );
-
       const [topAlbums, rankedTracks, spread] = await Promise.all([
         ctx.db.query.albumEntries.findMany({
           where: and(
@@ -726,36 +757,23 @@ export const entryRouter = router({
           },
         }),
 
+        // Their own picks first, in their order, then the highest rated to fill any gaps.
         // Among equal ratings, take one track from each album before a second from any,
         // so one album full of 5s doesn't fill the whole list.
-        ctx.db
-          .select({
-            id: tracks.id,
-            title: tracks.title,
-            entryId: albumEntries.id,
-            rating: ratings.rating,
-            albumTitle: albums.title,
-            artistName: artists.name,
-            coverUrl: albums.coverUrl,
-          })
-          .from(ratings)
-          .innerJoin(albumEntries, eq(albumEntries.id, ratings.albumEntryId))
-          .innerJoin(tracks, eq(tracks.id, ratings.targetId))
-          .innerJoin(albums, eq(albums.id, tracks.albumId))
-          .innerJoin(artists, eq(artists.id, albums.artistId))
-          .where(ratedTracks)
+        selectRatedTracks(ctx.db, user.id)
           .orderBy(
+            sql`${userTopTracks.position} asc nulls last`,
             desc(ratings.rating),
             sql`row_number() over (partition by ${albums.id}, ${ratings.rating} order by ${tracks.discNumber}, ${tracks.trackNumber})`,
             desc(albumEntries.publishedAt)
           )
-          .limit(5),
+          .limit(TOP_TRACKS_MAX),
 
         ctx.db
           .select({ rating: ratings.rating, count: sql<number>`COUNT(*)::int` })
           .from(ratings)
           .innerJoin(albumEntries, eq(albumEntries.id, ratings.albumEntryId))
-          .where(ratedTracks)
+          .where(ratedTracksOf(user.id))
           .groupBy(ratings.rating),
       ]);
 
@@ -767,6 +785,42 @@ export const entryRouter = router({
         spread: Array.from({ length: 10 }, (_, i) => countByRating.get(i + 1) ?? 0),
       };
     }),
+
+  /** Every song the member could put in their top five: current picks first, then highest rated. */
+  getTopTrackChoices: protectedProcedure.query(({ ctx }) =>
+    selectRatedTracks(ctx.db, ctx.user.id).orderBy(
+      sql`${userTopTracks.position} asc nulls last`,
+      desc(ratings.rating),
+      asc(artists.name),
+      asc(albums.title),
+      asc(tracks.discNumber),
+      asc(tracks.trackNumber)
+    )
+  ),
+
+  /** Replaces the member's top five. Only songs they've rated in a published entry count. */
+  setTopTracks: postingProcedure.input(setTopTracksSchema).mutation(async ({ input: { trackIds }, ctx }) => {
+    const userId = ctx.user.id;
+    if (trackIds.length > 0) {
+      const rated = await ctx.db
+        .select({ id: ratings.targetId })
+        .from(ratings)
+        .innerJoin(albumEntries, eq(albumEntries.id, ratings.albumEntryId))
+        .where(and(ratedTracksOf(userId), inArray(ratings.targetId, trackIds)));
+      if (rated.length !== trackIds.length) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "You can only pick songs you’ve rated. Reload the page and try again." });
+      }
+    }
+    await ctx.db.transaction(async (tx) => {
+      // Held, so two saves at once can't mix their lists.
+      await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
+      await tx.delete(userTopTracks).where(eq(userTopTracks.userId, userId));
+      if (trackIds.length > 0) {
+        await tx.insert(userTopTracks).values(trackIds.map((trackId, position) => ({ userId, trackId, position })));
+      }
+    });
+    return { count: trackIds.length };
+  }),
 
   /** Returns the current user's draft entries. */
   listDrafts: protectedProcedure.query(async ({ ctx }) => {

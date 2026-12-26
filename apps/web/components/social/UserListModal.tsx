@@ -1,44 +1,14 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { PersonRow } from "@/components/search/PersonRow";
 import { Button } from "@/components/ui/Button";
 import { trpc } from "@/lib/trpc";
+import { useDialog } from "@/lib/use-dialog";
 
 /** Who follows someone, or who they follow: a sheet from the bottom on phones, a panel in the middle elsewhere. */
 export function UserListModal({ userId, name, mode, onClose }: { userId: string; name: string | null; mode: "followers" | "following"; onClose: () => void }) {
-  const panelRef = useRef<HTMLDivElement>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-
-  useEffect(() => {
-    const openedFrom = document.activeElement;
-    panelRef.current?.focus();
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") return onCloseRef.current();
-      if (e.key !== "Tab" || !panelRef.current) return;
-      // Tab goes round inside the panel, not off into the page behind it.
-      const stops = panelRef.current.querySelectorAll<HTMLElement>("a[href], button:not(:disabled)");
-      const [first, last] = [stops[0], stops[stops.length - 1]];
-      const at = document.activeElement;
-      if (e.shiftKey && (at === first || at === panelRef.current)) {
-        e.preventDefault();
-        last?.focus();
-      } else if (!e.shiftKey && at === last) {
-        e.preventDefault();
-        first?.focus();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = overflow;
-      document.removeEventListener("keydown", onKey);
-      if (openedFrom instanceof HTMLElement) openedFrom.focus();
-    };
-  }, []);
+  const panelRef = useDialog(onClose);
 
   const input = { userId, limit: 20 };
   const followers = trpc.user.getFollowers.useInfiniteQuery(input, { enabled: mode === "followers", getNextPageParam: (page) => page.nextCursor });

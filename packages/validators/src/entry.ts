@@ -54,4 +54,14 @@ export const listTrackRatingsSchema = z.object({
 
 export const getTopRatedSchema = z.object({ username: z.string().min(1) });
 
+export const TOP_TRACKS_MAX = 5;
+
+/** The whole list, in order. Empty goes back to showing the highest rated. */
+export const setTopTracksSchema = z.object({
+  trackIds: z
+    .array(z.string().min(1).max(64))
+    .max(TOP_TRACKS_MAX)
+    .refine((ids) => new Set(ids).size === ids.length, "Each song can only be picked once"),
+});
+
 export const likeEntrySchema = z.object({ entryId: z.string().min(1) });

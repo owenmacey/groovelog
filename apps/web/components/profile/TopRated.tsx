@@ -1,7 +1,11 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@groovelog/api";
 import { formatRating } from "@/lib/utils";
+import { TopTracksPicker } from "./TopTracksPicker";
 
 type TopRatedData = inferRouterOutputs<AppRouter>["entry"]["getTopRated"];
 
@@ -46,12 +50,25 @@ export function TopAlbums({ topAlbums }: Pick<TopRatedData, "topAlbums">) {
   );
 }
 
-export function TopTracks({ topTracks, spread }: Pick<TopRatedData, "topTracks" | "spread">) {
-  if (spread.reduce((a, b) => a + b, 0) < MIN_TRACKS) return null;
+export function TopTracks({ topTracks, spread, canPick }: Pick<TopRatedData, "topTracks" | "spread"> & { canPick: boolean }) {
+  const [picking, setPicking] = useState(false);
+  const picked = topTracks.some((t) => t.pick !== null);
+  if (!picked && spread.reduce((a, b) => a + b, 0) < MIN_TRACKS) return null;
 
   return (
     <section className="min-w-0">
-      <h2 className="mb-4 font-display text-xl font-bold tracking-[-0.01em]">Top-rated tracks</h2>
+      <div className="mb-4 flex items-center justify-between gap-4">
+        <h2 className="font-display text-xl font-bold tracking-[-0.01em]">{picked ? "Top tracks" : "Top-rated tracks"}</h2>
+        {canPick && (
+          <button
+            type="button"
+            onClick={() => setPicking(true)}
+            className="-my-2 inline-flex h-10 items-center rounded-sm px-2 text-sm font-medium text-text-secondary underline-offset-4 hover:text-text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-gold"
+          >
+            {picked ? "Change" : "Pick your five"}
+          </button>
+        )}
+      </div>
       <ol className="space-y-3">
         {topTracks.map((t) => (
           <li key={t.id}>
@@ -73,6 +90,7 @@ export function TopTracks({ topTracks, spread }: Pick<TopRatedData, "topTracks" 
           </li>
         ))}
       </ol>
+      {picking && <TopTracksPicker onClose={() => setPicking(false)} />}
     </section>
   );
 }
