@@ -58,10 +58,23 @@ export const getPaginatedSchema = z.object({
   limit: z.number().int().min(1).max(50).default(20),
 });
 
+/** True for photos uploaded through Groovelog, which are the only ones a profile can use. */
+export function isUploadedAvatar(url: string): boolean {
+  try {
+    const { protocol, hostname, pathname } = new URL(url);
+    return protocol === "https:" && hostname.endsWith(".public.blob.vercel-storage.com") && pathname.startsWith("/avatars/");
+  } catch {
+    return false;
+  }
+}
+
+export const deleteAccountSchema = z.object({ password: z.string().min(1).max(200) });
+
 export const updateProfileSchema = z.object({
   displayName: displayNameSchema.optional(),
   bio: z.string().max(500).optional(),
-  avatarUrl: z.string().url().optional(),
+  /** Null removes the photo. */
+  avatarUrl: z.string().refine(isUploadedAvatar, "Upload the photo here first.").nullable().optional(),
 });
 
 export const getRecentActivitySchema = z.object({

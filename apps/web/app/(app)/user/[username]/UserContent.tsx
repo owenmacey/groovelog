@@ -2,8 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { PageShell } from "@/components/layout/PageShell";
 import { hasShape } from "@/components/entry/TrackBars";
 import { LogTimeline } from "@/components/profile/LogTimeline";
@@ -16,16 +14,10 @@ import { UserListModal } from "@/components/social/UserListModal";
 import { Button } from "@/components/ui/Button";
 import { trpc } from "@/lib/trpc";
 import { formatCount, formatRating } from "@/lib/utils";
-import { MusicPicks } from "@/app/(app)/settings/MusicPicks";
-import { UsernameChangeForm } from "@/app/(app)/settings/UsernameChangeForm";
-import { EditProfileForm } from "./EditProfileForm";
 import { LogSkeleton, ProfileSkeleton } from "./ProfileSkeleton";
 
 export function UserContent({ username }: { username: string }) {
-  const router = useRouter();
-  const utils = trpc.useUtils();
   const { data: me } = trpc.auth.me.useQuery();
-  const [isEditing, setIsEditing] = useState(false);
   const [modal, setModal] = useState<"followers" | "following" | null>(null);
 
   const { data, isLoading, error } = trpc.user.getProfile.useQuery({ username });
@@ -34,16 +26,6 @@ export function UserContent({ username }: { username: string }) {
     { username, limit: 20 },
     { enabled: !!data, getNextPageParam: (page) => page.nextCursor }
   );
-
-  const updateMutation = trpc.user.updateProfile.useMutation({
-    onSuccess: () => {
-      setIsEditing(false);
-      void utils.user.getProfile.invalidate({ username });
-      void utils.auth.me.invalidate();
-      toast.success("Profile updated");
-    },
-    onError: (err) => toast.error(err.message),
-  });
 
   if (isLoading) {
     return (
@@ -96,9 +78,12 @@ export function UserContent({ username }: { username: string }) {
                 </p>
               </div>
               {isOwnProfile ? (
-                <Button variant="secondary" className="rounded-sm" onClick={() => setIsEditing((v) => !v)}>
-                  {isEditing ? "Cancel" : "Edit profile"}
-                </Button>
+                <Link
+                  href="/settings"
+                  className="inline-flex h-9 items-center rounded-sm border border-border-default bg-bg-elevated px-4 text-sm text-text-primary transition-colors hover:border-border-strong"
+                >
+                  Edit profile
+                </Link>
               ) : me ? (
                 <FollowButton userId={user.id} username={user.username} isFollowing={isFollowing} />
               ) : null}
@@ -122,26 +107,6 @@ export function UserContent({ username }: { username: string }) {
             </div>
           </div>
         </header>
-
-        {isEditing && isOwnProfile && (
-          <div className="mt-8 max-w-2xl space-y-4">
-            <EditProfileForm
-              initial={{ displayName: user.displayName, bio: user.bio ?? "", avatarUrl: user.avatarUrl ?? "" }}
-              onCancel={() => setIsEditing(false)}
-              onSave={(values) => updateMutation.mutate(values)}
-              isPending={updateMutation.isPending}
-            />
-            <MusicPicks />
-            <UsernameChangeForm
-              currentUsername={user.username}
-              usernameChangedAt={me?.usernameChangedAt?.toISOString() ?? null}
-              onSuccess={(newUsername) => {
-                setIsEditing(false);
-                router.push(`/user/${newUsername}`);
-              }}
-            />
-          </div>
-        )}
 
         {/* One thing at a time: the covers, then the detail, then the log. */}
         {top && (

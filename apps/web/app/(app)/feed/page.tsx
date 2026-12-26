@@ -12,24 +12,25 @@ import { FeedSkeleton } from "./FeedSkeleton";
 export const metadata: Metadata = { title: "Feed" };
 
 /** Accounts made before the welcome flow existed, or that left it halfway, have no saved answer (skipping it saves one). */
-async function needsWelcome(): Promise<boolean> {
+async function whereTo(): Promise<string | null> {
   try {
     const session = await getAuth().api.getSession({ headers: headers() });
-    if (!session?.user) return false;
+    if (!session?.user) return "/login?expired=1";
     const answered = await getDb().query.userMusicPreferences.findFirst({
       where: eq(userMusicPreferences.userId, session.user.id),
       columns: { userId: true },
     });
-    return !answered;
+    return answered ? null : "/welcome?returning";
   } catch (err) {
     // Never keep someone from their feed over this.
-    console.error("[feed] welcome check failed", err);
-    return false;
+    console.error("[feed] session or welcome check failed", err);
+    return null;
   }
 }
 
 export default async function FeedPage() {
-  if (await needsWelcome()) redirect("/welcome?returning");
+  const elsewhere = await whereTo();
+  if (elsewhere) redirect(elsewhere);
 
   return (
     <PageShell maxWidth="md">

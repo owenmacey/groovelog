@@ -13,6 +13,7 @@ import { router, publicProcedure, postingProcedure } from "../trpc";
 import { publicUserColumns } from "../lib/public-user";
 import { usernameIs } from "../lib/username";
 import { checkContent } from "../lib/moderation";
+import { deleteAvatarFile } from "../lib/avatar";
 
 export const userRouter = router({
   getProfile: publicProcedure
@@ -241,6 +242,11 @@ export const userRouter = router({
         throw new TRPCError({ code: "BAD_REQUEST", message: "Bio contains inappropriate content" });
       }
 
+      const before =
+        input.avatarUrl !== undefined
+          ? await ctx.db.query.users.findFirst({ where: eq(users.id, ctx.user.id), columns: { avatarUrl: true } })
+          : undefined;
+
       const set: Partial<typeof users.$inferInsert> = { updatedAt: new Date() };
       if (input.displayName !== undefined) set.displayName = input.displayName;
       if (input.bio !== undefined) set.bio = input.bio;
@@ -251,6 +257,9 @@ export const userRouter = router({
         .set(set)
         .where(eq(users.id, ctx.user.id))
         .returning();
+
+      // The old photo isn't needed any more, and nothing else would ever remove it.
+      if (before?.avatarUrl && before.avatarUrl !== input.avatarUrl) await deleteAvatarFile(ctx.db, before.avatarUrl);
 
       return updated;
     }),

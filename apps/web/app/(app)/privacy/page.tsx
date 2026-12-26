@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Contact, LegalPage, Section } from "@/components/legal/LegalPage";
 
 export const metadata: Metadata = { title: "Privacy Policy" };
@@ -95,16 +96,18 @@ export default function PrivacyPage() {
           comment, the earlier version isn’t kept.
         </p>
         <p>
-          Your information is kept for as long as you have an account. Sign-in sessions expire on their own. If you ask for your
-          account to be deleted, your account and everything you’ve posted are deleted, along with other people’s comments on your
-          entries and replies to your comments, apart from anything we have to keep by law.
+          Your information is kept for as long as you have an account. Sign-in sessions expire on their own. When you
+          delete your account in Settings, your account and everything you’ve posted are deleted straight away, along with other people’s comments on your
+          entries and replies to your comments, apart from anything we have to keep by law. Our database provider keeps short-term backups,
+          so a copy can stay there for a limited time before it’s overwritten.
         </p>
       </Section>
 
       <Section title="What you can ask for">
         <p>
-          You can change your profile in Settings at any time. You can also ask for a copy of your information, for something to
-          be corrected, or for your account to be deleted, by emailing <Contact />. Depending on where you live, you may have
+          You can change your profile or delete your account in{" "}
+          <Link href="/settings" className="font-semibold text-text-primary underline underline-offset-4 decoration-border-strong hover:decoration-text-primary">Settings</Link> at any time. You can also ask for a copy of your information, or for something to be
+          corrected, by emailing <Contact />. Depending on where you live, you may have
           further rights under privacy law; ask and we’ll help.
         </p>
       </Section>

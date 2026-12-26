@@ -81,7 +81,8 @@ export default function TermsPage() {
 
       <Section title="Leaving">
         <p>
-          You can stop using Groovelog at any time. To have your account and everything you’ve posted deleted, email <Contact />.
+          You can stop using Groovelog at any time, and delete your account and everything you’ve posted in{" "}
+          <Link href="/settings" className="font-semibold text-text-primary underline underline-offset-4 decoration-border-strong hover:decoration-text-primary">Settings</Link>. If you can’t log in, email <Contact />.
         </p>
       </Section>
 

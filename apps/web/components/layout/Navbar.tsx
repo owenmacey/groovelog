@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Search, Menu, X, Rss, Users, PenLine, UserPlus, LayoutGrid, Flag, Bell } from "lucide-react";
+import { Search, Menu, X, Rss, Users, PenLine, UserPlus, LayoutGrid, Flag, Bell, Settings } from "lucide-react";
 import { redesignFonts } from "@/lib/fonts";
 import { trpc } from "@/lib/trpc";
 import { UserAvatar } from "@/components/social/UserAvatar";
@@ -191,6 +191,12 @@ export function Navbar() {
               <MobileNavLink href="/invite" onClick={closeMenu}>
                 <UserPlus className="h-4 w-4 shrink-0" />
                 Invite friends
+              </MobileNavLink>
+            )}
+            {user && (
+              <MobileNavLink href="/settings" onClick={closeMenu}>
+                <Settings className="h-4 w-4 shrink-0" />
+                Settings
               </MobileNavLink>
             )}
             {user?.isAdmin && (

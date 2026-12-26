@@ -26,7 +26,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           ref={ref}
           id={inputId}
           className={cn(
-            "h-10 w-full rounded-md border bg-bg-elevated px-3 text-sm text-text-primary",
+            // 16px on phones: Safari zooms the page into anything smaller.
+            "h-11 w-full rounded-sm border bg-bg-elevated px-3 text-[16px] text-text-primary sm:text-[15px]",
             "placeholder:text-text-tertiary",
             "focus:outline-none focus:ring-2 focus:ring-accent-gold focus:border-border-accent",
             error
@@ -37,8 +38,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           )}
           {...props}
         />
-        {error && <p className="text-xs text-error">{error}</p>}
-        {!error && hint && <p className="text-xs text-text-tertiary">{hint}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-error">
+            {error}
+          </p>
+        )}
+        {!error && hint && <p className="text-sm text-text-secondary">{hint}</p>}
       </div>
     );
   }

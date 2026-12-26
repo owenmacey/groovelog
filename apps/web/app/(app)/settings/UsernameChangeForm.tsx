@@ -1,136 +1,77 @@
 "use client";
 
 import { useState } from "react";
-import { format } from "date-fns";
-import { Lock } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { usernameSchema } from "@groovelog/validators";
-import { trpc } from "@/lib/trpc";
-import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
-
-interface Props {
-  currentUsername: string;
-  usernameChangedAt: string | null;
-  onSuccess?: (newUsername: string) => void;
-}
+import { Input } from "@/components/ui/Input";
+import { trpc } from "@/lib/trpc";
 
 const COOLDOWN_MS = 90 * 24 * 60 * 60 * 1000;
 
-export function UsernameChangeForm({ currentUsername, usernameChangedAt, onSuccess }: Props) {
+export function UsernameChangeForm({ username, changedAt }: { username: string; changedAt: string | null }) {
+  const router = useRouter();
   const utils = trpc.useUtils();
   const [value, setValue] = useState("");
-  const [clientError, setClientError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
-  const [displayedUsername, setDisplayedUsername] = useState(currentUsername);
+  const [error, setError] = useState<string | null>(null);
 
-  const unlockDate = usernameChangedAt
-    ? new Date(new Date(usernameChangedAt).getTime() + COOLDOWN_MS)
-    : null;
-  const isLocked = unlockDate ? unlockDate > new Date() : false;
-
-  const mutation = trpc.user.changeUsername.useMutation({
+  const change = trpc.user.changeUsername.useMutation({
     onSuccess: async (data) => {
-      setSuccess(true);
-      setDisplayedUsername(data.username);
       setValue("");
-      await Promise.all([
-        utils.auth.me.invalidate(),
-        utils.user.invalidate(),
-        utils.feed.invalidate(),
-        utils.entry.invalidate(),
-      ]);
-      onSuccess?.(data.username);
+      toast.success(`You’re now @${data.username}`);
+      await Promise.all([utils.auth.me.invalidate(), utils.user.invalidate(), utils.feed.invalidate(), utils.entry.invalidate()]);
+      router.refresh();
     },
+    onError: (err) => setError(err.message),
   });
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setClientError(null);
-    setSuccess(false);
-    mutation.reset();
-
-    const result = usernameSchema.safeParse(value);
-    if (!result.success) {
-      setClientError(result.error.errors[0]?.message ?? "Invalid username");
-      return;
-    }
-
-    mutation.mutate({ username: value });
-  }
-
-  if (isLocked && unlockDate) {
+  const unlocks = changedAt ? new Date(new Date(changedAt).getTime() + COOLDOWN_MS) : null;
+  if (unlocks && unlocks > new Date()) {
     return (
-      <section className="rounded-lg bg-bg-surface border border-border-default p-6 space-y-3">
-        <div className="flex items-center gap-2">
-          <Lock className="h-4 w-4 text-text-tertiary flex-shrink-0" />
-          <h2 className="font-display text-base font-semibold text-text-primary">Change Username</h2>
-        </div>
-        <p className="text-sm text-text-secondary">
-          Your current username is{" "}
-          <span className="font-mono font-medium text-text-primary">@{displayedUsername}</span>.
-        </p>
-        <div className="rounded-md bg-bg-elevated border border-border-default px-4 py-3">
-          <p className="text-sm text-text-secondary">
-            You can change your username again on{" "}
-            <span className="font-medium text-text-primary">
-              {format(unlockDate, "MMMM d, yyyy")}
-            </span>
-            .
-          </p>
-        </div>
-      </section>
+      <p className="text-text-secondary">
+        You’re <span className="font-semibold text-text-primary">@{username}</span>. You can change it again on{" "}
+        <span className="font-semibold text-text-primary" suppressHydrationWarning>
+          {unlocks.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}
+        </span>
+        .
+      </p>
     );
   }
 
-  const serverError = mutation.error?.message;
-
   return (
-    <section className="rounded-lg bg-bg-surface border border-border-default p-6 space-y-4">
-      <h2 className="font-display text-base font-semibold text-text-primary">Change Username</h2>
-      <p className="text-sm text-text-secondary">
-        Your current username is{" "}
-        <span className="font-mono font-medium text-text-primary">@{displayedUsername}</span>.
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const checked = usernameSchema.safeParse(value.trim());
+        if (!checked.success) {
+          setError(checked.error.errors[0]?.message ?? "That username can’t be used.");
+          return;
+        }
+        change.mutate({ username: checked.data });
+      }}
+    >
+      <p className="text-text-secondary">
+        You’re <span className="font-semibold text-text-primary">@{username}</span>.
       </p>
-
-      {success && (
-        <div className="rounded-md bg-bg-elevated border border-border-default px-4 py-3">
-          <p className="text-sm font-medium text-accent-gold">
-            Username updated to @{displayedUsername}
-          </p>
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <Input
-          label="New username"
-          value={value}
-          onChange={(e) => {
-            setValue(e.target.value);
-            setClientError(null);
-            setSuccess(false);
-            mutation.reset();
-          }}
-          placeholder={displayedUsername}
-          error={clientError ?? serverError}
-          hint={
-            !clientError && !serverError
-              ? "Letters, numbers, . and _ only. You can change this once every 3 months."
-              : undefined
-          }
-          maxLength={30}
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-        />
-        <Button
-          type="submit"
-          size="sm"
-          loading={mutation.isPending}
-          disabled={!value.trim()}
-        >
-          Update username
-        </Button>
-      </form>
-    </section>
+      <Input
+        label="New username"
+        value={value}
+        onChange={(e) => {
+          setValue(e.target.value);
+          setError(null);
+        }}
+        error={error ?? undefined}
+        hint="Letters, numbers, . and _ only. You can change it once every 90 days."
+        maxLength={30}
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+      />
+      <Button type="submit" variant="secondary" className="h-11 rounded-sm px-5 font-semibold" loading={change.isPending} disabled={!value.trim()}>
+        Change username
+      </Button>
+    </form>
   );
 }

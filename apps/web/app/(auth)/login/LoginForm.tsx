@@ -10,7 +10,13 @@ import { signInWithEmail } from "@/lib/sign-in";
 
 export function LoginForm() {
   const searchParams = useSearchParams();
-  const justRegistered = searchParams.get("registered") === "1";
+  const intro = searchParams.has("registered")
+    ? "Your account is ready. Log in with the email and password you just chose."
+    : searchParams.has("deleted")
+      ? "Your account has been deleted. It can take up to 10 minutes to disappear from every page."
+      : searchParams.has("expired")
+        ? "You’ve been logged out. Log in to carry on."
+        : "Pick up your log where you left it.";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
@@ -38,9 +44,7 @@ export function LoginForm() {
         Log in
       </h1>
       <p className="mt-3 text-base leading-relaxed text-text-secondary">
-        {justRegistered
-          ? "Your account is ready. Log in with the email and password you just chose."
-          : "Pick up your log where you left it."}
+        {intro}
       </p>
 
       <form onSubmit={handleSubmit} className="mt-8 space-y-4">

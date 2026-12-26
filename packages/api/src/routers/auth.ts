@@ -3,10 +3,12 @@ import bcrypt from "bcryptjs";
 import { eq, and, sql } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
 import { users, accounts, follows } from "@groovelog/db";
-import { registerSchema, loginSchema } from "@groovelog/validators";
+import { registerSchema, loginSchema, deleteAccountSchema } from "@groovelog/validators";
 import { router, publicProcedure, protectedProcedure } from "../trpc";
 import { getAuth } from "../lib/auth";
 import { checkContent } from "../lib/moderation";
+import { deleteAccount } from "../lib/delete-account";
+import { tooManyTries } from "../lib/tries";
 import { verifyTurnstile } from "../lib/turnstile";
 
 export const authRouter = router({
@@ -194,29 +196,39 @@ export const authRouter = router({
     return user ?? null;
   }),
 
-  // Internal: get the authenticated user's credential account to verify password changes
-  verifyPassword: protectedProcedure
-    .input(loginSchema.pick({ password: true }))
-    .mutation(async ({ input, ctx }) => {
-      const account = await ctx.db.query.accounts.findFirst({
-        where: and(
-          eq(accounts.userId, ctx.user.id),
-          eq(accounts.providerId, "credential")
-        ),
-      });
+  /** Deletes the account for good. Open to banned members too: leaving is always allowed. */
+  deleteAccount: protectedProcedure.input(deleteAccountSchema).mutation(async ({ input, ctx }) => {
+    const [user, account] = await Promise.all([
+      ctx.db.query.users.findFirst({ where: eq(users.id, ctx.user.id), columns: { isAdmin: true } }),
+      ctx.db.query.accounts.findFirst({
+        where: and(eq(accounts.userId, ctx.user.id), eq(accounts.providerId, "credential")),
+        columns: { password: true },
+      }),
+    ]);
+    if (!user) throw new TRPCError({ code: "NOT_FOUND" });
+    if (user.isAdmin) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "This account looks after Reports, so it can’t be deleted here." });
+    }
+    if (!account?.password) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "This account has no password. Write to the address in our Privacy Policy and we’ll delete it." });
+    }
+    if (await tooManyTries(ctx.redis, `delete-account:${ctx.user.id}`, 5, 15 * 60)) {
+      throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Too many tries. Wait 15 minutes, then try again." });
+    }
+    // Not UNAUTHORIZED: they are logged in, it's only the password that's wrong.
+    if (!(await bcrypt.compare(input.password, account.password))) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "That’s not your password." });
+    }
 
-      if (!account?.password) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "No password set on this account",
-        });
-      }
+    await deleteAccount(ctx.db, ctx.user.id);
 
-      const valid = await bcrypt.compare(input.password, account.password);
-      if (!valid) {
-        throw new TRPCError({ code: "UNAUTHORIZED", message: "Wrong password" });
-      }
-
-      return { verified: true };
-    }),
+    try {
+      const response = await getAuth().api.signOut({ headers: ctx.req.headers, asResponse: true });
+      for (const cookie of response.headers.getSetCookie()) ctx.resHeaders.append("set-cookie", cookie);
+    } catch (err) {
+      // The session went with the account; this only tidies the browser's cookie.
+      console.error("[auth.deleteAccount] cookie not cleared:", err);
+    }
+    return { deleted: true };
+  }),
 });
