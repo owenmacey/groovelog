@@ -5,7 +5,6 @@ import { notFound } from "next/navigation";
 import { getAuth } from "@groovelog/api/auth";
 import { getDb, users } from "@groovelog/db";
 import { PageShell } from "@/components/layout/PageShell";
-import { redesignFonts } from "@/lib/fonts";
 import { ReportsContent } from "./ReportsContent";
 
 export const metadata: Metadata = { title: "Reports", robots: { index: false } };
@@ -17,10 +16,8 @@ export default async function ReportsPage() {
   if (!user?.isAdmin) notFound();
 
   return (
-    <div className={`${redesignFonts} landing`}>
-      <PageShell maxWidth="md">
-        <ReportsContent />
-      </PageShell>
-    </div>
+    <PageShell maxWidth="md">
+      <ReportsContent />
+    </PageShell>
   );
 }

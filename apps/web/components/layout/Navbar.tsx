@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Search, Menu, X, Rss, Users, PenLine, UserPlus, LayoutGrid, Flag, Bell, Settings } from "lucide-react";
-import { redesignFonts } from "@/lib/fonts";
 import { trpc } from "@/lib/trpc";
 import { UserAvatar } from "@/components/social/UserAvatar";
 import { Button } from "@/components/ui/Button";
@@ -32,8 +31,7 @@ export function Navbar() {
   const closeMenu = () => setMenuOpen(false);
 
   return (
-    // Sets its own fonts, so it looks the same on pages that are still on the old ones.
-    <header className={`${redesignFonts} landing sticky top-0 z-50 border-b border-border-default bg-bg-base`}>
+    <header className="sticky top-0 z-50 border-b border-border-default bg-bg-base">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="flex h-14 items-center justify-between gap-4">
           {/* Logo */}

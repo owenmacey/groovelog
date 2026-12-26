@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { WelcomeFlow } from "@/components/onboarding/WelcomeFlow";
 import type { WallAlbum } from "@/components/onboarding/types";
-import { redesignFonts } from "@/lib/fonts";
 import { getCuratedCovers } from "@/lib/landing";
 import { getGenreTiles, getPopularArtists } from "@/lib/onboarding";
 
@@ -37,7 +36,7 @@ export default async function WelcomePage({ searchParams }: { searchParams: { re
     withTimeout(getGenreTiles(), []),
   ]);
   return (
-    <div className={`${redesignFonts} landing min-h-screen bg-bg-base`}>
+    <div className="min-h-screen bg-bg-base">
       {/* ?restart: change your picks, from Browse or Settings. ?returning: sent from the feed, never did this. */}
       <WelcomeFlow
         fallback={fallback}

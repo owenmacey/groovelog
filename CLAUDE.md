@@ -71,7 +71,7 @@ The local database is **separate from production**. The owner's real account and
 - **Production build check before pushing:** stop the dev server first (both use `apps/web/.next`), load `.env.local` into the shell, then `pnpm build` in `apps/web` (about 75 seconds). A push to `main` takes about two minutes to go live.
 - **Logged-in screenshots:** sign in with a POST to `/api/auth/sign-in/email`, then set the returned cookies in headless Chrome over raw CDP (Node's built-in `WebSocket` is enough; no puppeteer needed).
 - **Typecheck:** run from `apps/web`: `node node_modules/typescript/bin/tsc --noEmit -p .` (`npx tsc` fails with a module path error here). `pnpm typecheck` runs it across packages via turbo.
-- **Dev server errors like `Cannot read properties of undefined (reading 'call')`** after many edits are a stale webpack cache: stop the server, delete `apps/web/.next`, restart.
+- **Dev server errors like `Cannot read properties of undefined (reading 'call')`**, or a 500 on every page about exporting `metadata` from a client file, after many edits are a stale webpack cache: stop the server, delete `apps/web/.next`, restart.
 - **Git:** this shell has no git identity configured. Commit with `git -c user.name="Owen Macey" -c user.email="118318904+JustDiggs@users.noreply.github.com" commit …` (the identity on existing commits) rather than changing config. Commit and push only when the owner asks. Never commit `.env*`, `.claude/skills/` or `design.md`.
 - The `server-only` package isn't installed; don't import it.
 
@@ -82,7 +82,7 @@ The local database is **separate from production**. The owner's real account and
 The full rules are in `PRODUCT.md`. The essentials, plus feedback the owner gave during Phase 1:
 
 - **Look: "the usual".** A dark, warm, confident music-site look at the craft level of Letterboxd, AOTY or Musicboard, with the existing palette (near-black `--bg-base #0D0C0A`, warm off-white text, gold accent `accent-gold`). Keep the owner's logo `apps/web/public/logo.png`.
-- **Fonts (redesigned surfaces):** Bricolage Grotesque (display), Schibsted Grotesk (body), Fragment Mono (data only). Loaded once in `apps/web/lib/fonts.ts` as `redesignFonts`, **self-hosted** with `next/font/local` from `apps/web/assets/fonts/web/` (variable woff2, latin subset). The old fonts (Playfair Display, DM Sans, DM Mono) are self-hosted too, via `@font-face` in `globals.css` from `public/fonts/`. Don't go back to `next/font/google` or a Google Fonts `@import`: a bad Google Fonts response failed a Vercel build (Dec 2026), and the Privacy Policy doesn't list Google. Apply `${redesignFonts} landing` on a wrapper; the `.landing` class in `globals.css` remaps `--font-display/body/mono`. As each phase redesigns a page, move it onto these fonts; eventually make them global.
+- **Fonts:** Bricolage Grotesque (`font-display`), Schibsted Grotesk (`font-body`, the default) and Fragment Mono (`font-mono`, data only), on every page. Loaded once in `apps/web/lib/fonts.ts` and put on `<html>`, **self-hosted** with `next/font/local` from `apps/web/assets/fonts/web/` (variable woff2, latin subset). Don't go back to `next/font/google` or a Google Fonts `@import`: a bad Google Fonts response failed a Vercel build (Dec 2026), and the Privacy Policy doesn't list Google.
 - **Personality comes from real people and their real opinions**, plus real album art. Not from slogans, effects or illustrations.
 - **The owner dislikes:** slogan or tagline copy; slick startup polish (gradients, glows, everything rounded, default startup fonts); handwritten or scrapbook styling; loud abstract poster styling; anything that "looks AI-made".
 - **Wording:** never say "diary" to visitors. Say **"log"** ("Start your log", "A log, not a feed."). Plain, human sentences.
@@ -137,7 +137,6 @@ The first-run flow from `PRODUCT.md`: **create account → music preferences →
 - **Profile** (`app/(app)/user/[username]`, `components/profile/`), one thing at a time because the owner found side-by-side sections overwhelming: header, four big top-rated covers (needs 5+ rated albums), then top-rated tracks (10+ ratings) beside "How X rates tracks" (20+ ratings; sideways bars, so it isn't confused with the track graph), then the log grouped by month.
 - **Data:** `entry.listUserEntries` is the log (ordered by `listenedAt`, else `publishedAt`; offset cursor); `entry.getTopRated` returns top albums, top tracks and the rating spread.
 - **Rules to keep:** anything returning someone's user row must use `publicUserColumns` (`packages/api/src/lib/public-user.ts`), because the full row holds their email. Look usernames up with `usernameIs` (`lib/username.ts`), not `ilike`, which treats `_` as a wildcard. Format `listenedAt` with `formatDay`/`parseDay` (`apps/web/lib/utils.ts`), or it shows a day early in the Americas.
-- The username form and the followers pop-up still have the old rounded styling (Phase 5).
 - The local demo account has made-up entries (ids `demo_*`) for testing.
 
 ### Phase 4: album, song, artist pages, browse and the feed (DONE, live)
@@ -162,14 +161,15 @@ The first-run flow from `PRODUCT.md`: **create account → music preferences →
 - **Changing the live database:** the comment tables, the new `users` columns and the owner's `is_admin` were added to Neon on 2026-12-25. For later schema changes, update Neon before deploying (with the owner's yes): full-row `users` queries, including login, fail if a column is missing.
 - The Terms and Privacy pages describe all of this; keep them in step.
 
-### Phase 5: settings, auth polish and the design system (IN PROGRESS on `feat/settings`)
+### Phase 5: settings, auth polish and the design system (live, except DESIGN.md)
 - **Settings** (`app/(app)/settings`) is the one place to edit a profile; "Edit profile" links to it.
 - **Deleting an account** (`auth.deleteAccount`, `lib/delete-account.ts`): asks for the password, five tries per 15 minutes, open to banned members, refused for `is_admin`. Foreign keys cascade from `users`; the code covers the rest (photo file, names in others' `followed` feed events, empty comment placeholders). **A new table holding member data needs a cascading `user_id`, or a line there.**
 - **Profile photos** must be our own uploads (`isUploadedAvatar`). The old file is deleted when a photo is changed or removed. No Blob token locally, so test photos on the live site.
 - `/login?expired=1` is reachable with a session cookie, for cookies whose session no longer exists.
 
-Still to do:
-Restyle settings and drafts. Make the redesign fonts global and remove the old ones. Write a new `DESIGN.md` from the code (Impeccable `document` command) to replace the outdated root `design.md`.
+- **Drafts** and the followers pop-up are redesigned; the old fonts, the `.landing` class and the per-page font wrappers are gone.
+
+Still to do: write a new `DESIGN.md` from the code (Impeccable `document` command) to replace the outdated root `design.md`.
 
 ---
 

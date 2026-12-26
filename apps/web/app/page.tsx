@@ -6,7 +6,6 @@ import { CoverWall } from "@/components/landing/CoverWall";
 import { ShowcaseSheet, TrySheet } from "@/components/landing/EntrySheet";
 import { HalfStarRating } from "@/components/rating/HalfStarRating";
 import { UserAvatar } from "@/components/social/UserAvatar";
-import { redesignFonts } from "@/lib/fonts";
 import { getLandingData, type DiaryRow, type ReviewCard } from "@/lib/landing";
 
 
@@ -143,9 +142,7 @@ export default async function LandingPage() {
   const featuredAlbum = showcase?.album ?? (tryAlbum ? { ...tryAlbum, id: "try" } : null);
 
   return (
-    <div
-      className={`${redesignFonts} landing min-h-screen bg-bg-base`}
-    >
+    <div className="min-h-screen bg-bg-base">
       <Navbar />
 
       {/* Hero: the wall of covers is the backdrop; the copy sits in front of it. */}

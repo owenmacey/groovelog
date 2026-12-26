@@ -1,7 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { CoverWall } from "@/components/landing/CoverWall";
-import { redesignFonts } from "@/lib/fonts";
 import { getCuratedCovers } from "@/lib/landing";
 
 export const revalidate = 86400;
@@ -21,7 +20,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
   const covers = await loadCovers();
 
   return (
-    <div className={`${redesignFonts} landing min-h-screen bg-bg-base lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(28rem,36rem)]`}>
+    <div className="min-h-screen bg-bg-base lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(28rem,36rem)]">
       {/* The same wall as the landing page, so logging in feels like the same place. */}
       <div className="relative h-28 overflow-hidden sm:h-36 lg:h-auto lg:min-h-screen">
         <CoverWall

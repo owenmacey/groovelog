@@ -13,8 +13,10 @@ export const metadata: Metadata = { title: "Feed" };
 
 /** Accounts made before the welcome flow existed, or that left it halfway, have no saved answer (skipping it saves one). */
 async function whereTo(): Promise<string | null> {
+  // Outside the try: Next uses an error from this to learn the page can't be built ahead of time.
+  const requestHeaders = headers();
   try {
-    const session = await getAuth().api.getSession({ headers: headers() });
+    const session = await getAuth().api.getSession({ headers: requestHeaders });
     if (!session?.user) return "/login?expired=1";
     const answered = await getDb().query.userMusicPreferences.findFirst({
       where: eq(userMusicPreferences.userId, session.user.id),

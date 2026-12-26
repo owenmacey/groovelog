@@ -8,23 +8,23 @@ const display = localFont({
   src: "../assets/fonts/web/bricolage-grotesque-normal-600-800.woff2",
   weight: "600 800",
   style: "normal",
-  variable: "--font-landing-display",
+  variable: "--font-bricolage",
   display: "swap",
 });
 const body = localFont({
   src: "../assets/fonts/web/schibsted-grotesk-normal-400-700.woff2",
   weight: "400 700",
   style: "normal",
-  variable: "--font-landing-body",
+  variable: "--font-schibsted",
   display: "swap",
 });
 const mono = localFont({
   src: "../assets/fonts/web/fragment-mono-normal-400.woff2",
   weight: "400",
   style: "normal",
-  variable: "--font-landing-mono",
+  variable: "--font-fragment",
   display: "swap",
 });
 
-/** Font variables for the redesigned surfaces; pair with the `.landing` class. */
-export const redesignFonts = `${display.variable} ${body.variable} ${mono.variable}`;
+/** Goes on <html>; globals.css points --font-display, --font-body and --font-mono at these. */
+export const fontVariables = `${display.variable} ${body.variable} ${mono.variable}`;
