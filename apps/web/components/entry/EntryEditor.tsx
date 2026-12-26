@@ -8,6 +8,7 @@ import { RatingInput } from "@/components/rating/RatingInput";
 import { Button } from "@/components/ui/Button";
 import { trpc } from "@/lib/trpc";
 import { AutoSaveIndicator, type SaveStatus } from "./AutoSaveIndicator";
+import { FavouriteSelect } from "./FavouriteSelect";
 import { TrackRatingsList, type TrackItem } from "./TrackRatingsList";
 
 export type EntryData = NonNullable<inferRouterOutputs<AppRouter>["entry"]["getOrCreateDraft"]>;
@@ -15,7 +16,7 @@ export type EntryData = NonNullable<inferRouterOutputs<AppRouter>["entry"]["getO
 const MAX_REVIEW = 2000;
 const AUTOSAVE_MS = 1000;
 const field =
-  "rounded-sm border border-border-default bg-bg-elevated text-[15px] text-text-primary transition-colors hover:border-border-strong focus:border-border-accent focus:outline-none focus:ring-2 focus:ring-accent-gold";
+  "rounded-sm border border-border-default bg-bg-elevated text-[16px] text-text-primary transition-colors sm:text-[15px] hover:border-border-strong focus:border-border-accent focus:outline-none focus:ring-2 focus:ring-accent-gold";
 
 const messageFrom = (err: unknown) => (err instanceof Error && err.message ? err.message : "That didn’t save. Try again in a minute.");
 
@@ -41,6 +42,7 @@ export function EntryEditor({
     overallRating: entry.overallRating,
     reviewBody: entry.reviewBody ?? "",
     listenedAt: entry.listenedAt ?? "",
+    favourite: entry.favouriteTrack?.spotifyId ?? null,
   });
   const [trackRatings, setTrackRatings] = useState(
     () => new Map(entry.trackRatings.map((r) => [r.track.spotifyId, r.rating]))
@@ -97,6 +99,7 @@ export function EntryEditor({
           overallRating: v.overallRating,
           reviewBody: v.reviewBody.trim() || null,
           listenedAt: v.listenedAt || null,
+          favouriteTrackSpotifyId: v.favourite,
         }),
       () => (unsaved.current = true)
     );
@@ -152,7 +155,7 @@ export function EntryEditor({
       if (!(await saveAll())) return;
       const v = latest.current;
       // Opening an album and changing your mind shouldn't leave an empty draft behind.
-      const isEmpty = v.overallRating === null && !v.reviewBody.trim() && !v.listenedAt && savedTracks.current.size === 0;
+      const isEmpty = v.overallRating === null && !v.reviewBody.trim() && !v.listenedAt && !v.favourite && savedTracks.current.size === 0;
       if (!isPublished && isEmpty) await deleteEntry.mutateAsync({ entryId: entry.id });
       onClose();
     });
@@ -192,6 +195,7 @@ export function EntryEditor({
             Track by track <span className="font-normal text-text-secondary">if you like</span>
           </h3>
           <TrackRatingsList tracks={albumTracks} ratings={trackRatings} onRate={rate} />
+          <FavouriteSelect tracks={albumTracks} value={details.favourite} onChange={(favourite) => change({ favourite })} className="mt-9" />
         </>
       )}
 

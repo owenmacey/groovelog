@@ -15,9 +15,9 @@ export type EntryTrack = {
 };
 
 /** Every track on the album with this member's rating; tracks they skipped say so. */
-export function EntryTracklist({ tracks }: { tracks: EntryTrack[] }) {
+export function EntryTracklist({ tracks, favouriteId }: { tracks: EntryTrack[]; favouriteId: string | null }) {
   const discs = Array.from(new Set(tracks.map((t) => t.discNumber)));
-  const favourite = favouriteScore(tracks);
+  const topScore = favouriteScore(tracks);
 
   return (
     <div className="space-y-8">
@@ -28,7 +28,10 @@ export function EntryTracklist({ tracks }: { tracks: EntryTrack[] }) {
             {tracks
               .filter((t) => t.discNumber === disc)
               .map((t) => {
-                const isTop = t.rating !== null && t.rating === favourite;
+                const isTop = t.rating !== null && t.rating === topScore;
+                const isFavourite = t.id === favouriteId;
+                // The song they picked takes the gold title. With no pick, it goes to the top rated.
+                const isGold = favouriteId ? isFavourite : isTop;
                 return (
                   <li
                     key={t.id}
@@ -39,11 +42,12 @@ export function EntryTracklist({ tracks }: { tracks: EntryTrack[] }) {
                       href={`/track/${t.spotifyId}`}
                       className={cn(
                         "py-2 text-[15px] leading-snug underline-offset-4 hover:underline",
-                        t.inTopFive ? "font-semibold text-accent-sage" : isTop ? "font-semibold text-accent-gold" : t.rating === null ? "text-text-secondary" : "text-text-primary"
+                        t.inTopFive ? "font-semibold text-accent-sage" : isGold ? "font-semibold text-accent-gold" : t.rating === null ? "text-text-secondary" : "text-text-primary"
                       )}
                     >
                       {t.title}
                       {t.inTopFive && <span className="ml-2 whitespace-nowrap text-xs font-semibold">Top 5</span>}
+                      {isFavourite && <span className="ml-2 whitespace-nowrap text-xs font-semibold text-accent-gold">Favourite</span>}
                     </Link>
                     {t.rating === null ? (
                       <span className="text-sm text-text-secondary">Not rated</span>

@@ -245,13 +245,22 @@ export const onboardingRouter = router({
    * Can come back short (or empty when preferences were skipped); the page tops it up.
    */
   getWall: protectedProcedure.query(async ({ ctx }) => {
-    const prefs = await ctx.db.query.userMusicPreferences.findFirst({
-      where: eq(userMusicPreferences.userId, ctx.user.id),
-    });
-    if (!prefs || prefs.source === "skipped") return { albums: [] as WallAlbum[], source: prefs?.source ?? null };
+    const [prefs, entries] = await Promise.all([
+      ctx.db.query.userMusicPreferences.findFirst({
+        where: eq(userMusicPreferences.userId, ctx.user.id),
+      }),
+      ctx.db
+        .select({ spotifyId: albums.spotifyId, entryId: albumEntries.id })
+        .from(albumEntries)
+        .innerJoin(albums, eq(albums.id, albumEntries.albumId))
+        .where(and(eq(albumEntries.userId, ctx.user.id), eq(albumEntries.status, "published"))),
+    ]);
+    /** Spotify id → entry, for albums already in their log: opening one must not offer a blank form over it. */
+    const logged = Object.fromEntries(entries.map((e) => [e.spotifyId, e.entryId]));
+    if (!prefs || prefs.source === "skipped") return { albums: [] as WallAlbum[], source: prefs?.source ?? null, logged };
 
-    const albums = await buildWall(ctx, { artists: await nameArtists(ctx, prefs.artistSpotifyIds), genres: prefs.genres });
-    return { albums, source: prefs.source };
+    const wall = await buildWall(ctx, { artists: await nameArtists(ctx, prefs.artistSpotifyIds), genres: prefs.genres });
+    return { albums: wall, source: prefs.source, logged };
   }),
 
   /**

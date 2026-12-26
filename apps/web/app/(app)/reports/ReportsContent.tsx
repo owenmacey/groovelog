@@ -6,6 +6,7 @@ import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@groovelog/api";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
+import { REPORT_REASONS, type ReportReason } from "@groovelog/validators";
 import { UserAvatar } from "@/components/social/UserAvatar";
 import { Button } from "@/components/ui/Button";
 import { trpc } from "@/lib/trpc";
@@ -30,7 +31,23 @@ export function ReportsContent() {
       ) : (
         <>
           <section className="mt-9">
-            <h2 className="font-display text-xl font-bold tracking-[-0.01em]">Waiting for you</h2>
+            <h2 className="font-display text-xl font-bold tracking-[-0.01em]">Accounts</h2>
+            {data.accounts.length === 0 ? (
+              <p className="mt-3 text-text-secondary">Nothing to check.</p>
+            ) : (
+              <>
+                <p className="mt-1 text-text-secondary">These accounts work as normal until you decide.</p>
+                <ul className="mt-4 divide-y divide-border-default border-y border-border-default">
+                  {data.accounts.map((a) => (
+                    <ReportedAccount key={a.user.id} account={a} />
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+
+          <section className="mt-12">
+            <h2 className="font-display text-xl font-bold tracking-[-0.01em]">Comments</h2>
             {data.reported.length === 0 ? (
               <p className="mt-3 text-text-secondary">Nothing to check.</p>
             ) : (
@@ -66,6 +83,80 @@ export function ReportsContent() {
 function useRefresh() {
   const utils = trpc.useUtils();
   return () => utils.moderation.invalidate();
+}
+
+function ReportedAccount({ account: { user, reports } }: { account: Overview["accounts"][number] }) {
+  const [confirmBan, setConfirmBan] = useState(false);
+  const refresh = useRefresh();
+  const resolve = trpc.moderation.resolveAccount.useMutation({
+    onSuccess: async (_, { action }) => {
+      toast.success(action === "ban" ? `${user.displayName} is banned.` : "Cleared.");
+      await refresh();
+    },
+    onError: async (err) => {
+      toast.error(err.data?.code === "INTERNAL_SERVER_ERROR" || !err.data ? "That didn’t save. Try again in a minute." : err.message);
+      await refresh();
+    },
+  });
+  const act = (action: "dismiss" | "ban") =>
+    resolve.mutate({ userId: user.id, action, seenUpTo: reports.reduce((latest, r) => (r.createdAt > latest ? r.createdAt : latest), new Date(0)) });
+
+  return (
+    <li className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3 py-5">
+      <UserAvatar user={user} size="md" />
+      <div className="min-w-0">
+        <p className="text-sm text-text-secondary">
+          <Link href={`/user/${user.username}`} className={`${nameLink} text-[15px]`}>
+            {user.displayName}
+          </Link>{" "}
+          (@{user.username})
+        </p>
+        {user.bio && <p className="mt-1 whitespace-pre-line break-words text-sm text-text-secondary">Bio: {user.bio}</p>}
+        <ul className="mt-3 space-y-3">
+          {reports.map((r) => (
+            <li key={r.reporter.id}>
+              <p className="text-base font-semibold text-text-primary">{REPORT_REASONS[r.reason as ReportReason] ?? r.reason}</p>
+              {r.note && <p className="mt-0.5 whitespace-pre-line break-words text-base leading-relaxed text-text-primary">{r.note}</p>}
+              <p className="mt-0.5 text-sm text-text-secondary">
+                Reported by{" "}
+                <Link href={`/user/${r.reporter.username}`} className={nameLink}>
+                  {r.reporter.displayName}
+                </Link>{" "}
+                {ago(r.createdAt)}
+              </p>
+            </li>
+          ))}
+        </ul>
+        {user.bannedAt && <p className="mt-2 text-sm text-text-secondary">{user.displayName} is already banned.</p>}
+
+        {confirmBan ? (
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <p className="w-full text-sm text-text-secondary">
+              Ban {user.displayName}? They can still read the site, but not post, rate, comment, like, follow or change their profile. Their profile and what they’ve
+              already posted stay up. You can undo the ban below.
+            </p>
+            <Button variant="danger" className="h-10 rounded-sm" loading={resolve.isPending} onClick={() => act("ban")}>
+              Ban account
+            </Button>
+            <Button variant="ghost" className="h-10 rounded-sm" onClick={() => setConfirmBan(false)}>
+              Cancel
+            </Button>
+          </div>
+        ) : (
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button variant="secondary" className="h-10 rounded-sm font-semibold" loading={resolve.isPending} onClick={() => act("dismiss")}>
+              {user.bannedAt ? "Clear" : "Nothing wrong"}
+            </Button>
+            {!user.isAdmin && !user.bannedAt && (
+              <Button variant="ghost" className="h-10 rounded-sm" disabled={resolve.isPending} onClick={() => setConfirmBan(true)}>
+                Ban
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    </li>
+  );
 }
 
 function ReportedComment({ comment }: { comment: Overview["reported"][number] }) {

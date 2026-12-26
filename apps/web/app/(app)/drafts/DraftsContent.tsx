@@ -58,6 +58,7 @@ function progress(d: Draft): string {
   const parts: string[] = [];
   if (d.overallRating !== null) parts.push(`${formatRating(d.overallRating)} ${d.overallRating === 2 ? "star" : "stars"} overall`);
   if (d.tracksRated > 0) parts.push(`${d.tracksRated} of ${Math.max(d.album.totalTracks ?? 0, d.tracksRated)} tracks rated`);
+  if (d.favouriteTrackId) parts.push("favourite song picked");
   if (d.reviewBody?.trim()) parts.push("review started");
   const text = parts.join(", ") || "nothing filled in yet";
   return text.charAt(0).toUpperCase() + text.slice(1);

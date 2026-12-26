@@ -11,7 +11,7 @@ export type CardData = {
   tracks: CardTrack[];
 };
 
-export type CardTrack = { title: string; trackNumber: number; discNumber: number; rating: number | null };
+export type CardTrack = { title: string; trackNumber: number; discNumber: number; rating: number | null; isFavourite: boolean };
 
 export async function getCardData(entryId: string): Promise<CardData | null> {
   const db = getDb();
@@ -48,6 +48,6 @@ export async function getCardData(entryId: string): Promise<CardData | null> {
       totalTracks: entry.album.totalTracks,
     },
     user: entry.user,
-    tracks: albumTracks.map((t) => ({ title: t.title, trackNumber: t.trackNumber, discNumber: t.discNumber, rating: ratingOf.get(t.id) ?? null })),
+    tracks: albumTracks.map((t) => ({ title: t.title, trackNumber: t.trackNumber, discNumber: t.discNumber, rating: ratingOf.get(t.id) ?? null, isFavourite: t.id === entry.favouriteTrackId })),
   };
 }

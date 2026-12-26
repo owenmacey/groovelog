@@ -1,16 +1,25 @@
 import { TRPCError } from "@trpc/server";
-import { asc, desc, eq, isNotNull, sql } from "drizzle-orm";
-import { commentReports, entryComments, users } from "@groovelog/db";
-import { resolveReportSchema, unbanSchema } from "@groovelog/validators";
+import { and, asc, desc, eq, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { commentReports, entryComments, userReports, users } from "@groovelog/db";
+import { resolveReportSchema, resolveUserReportSchema, unbanSchema } from "@groovelog/validators";
 import { adminProcedure, router } from "../trpc";
 import { removeComment } from "../lib/comments";
 import { publicUserColumns } from "../lib/public-user";
 
 /** Everything behind /reports. The owner's account only. */
 export const moderationRouter = router({
-  /** Reported comments waiting for a decision, longest wait first, and everyone who's banned. */
+  /** Reported accounts and comments waiting for a decision, longest wait first, and everyone who's banned. */
   overview: adminProcedure.query(async ({ ctx }) => {
-    const [reported, banned] = await Promise.all([
+    const [accountReports, reported, banned] = await Promise.all([
+      ctx.db.query.userReports.findMany({
+        where: isNull(userReports.checkedAt),
+        orderBy: [asc(userReports.createdAt)],
+        columns: { reason: true, note: true, createdAt: true },
+        with: {
+          user: { columns: { ...publicUserColumns, bannedAt: true, isAdmin: true } },
+          reporter: { columns: publicUserColumns },
+        },
+      }),
       ctx.db.query.entryComments.findMany({
         where: isNotNull(entryComments.hiddenAt),
         orderBy: [asc(entryComments.hiddenAt)],
@@ -30,13 +39,39 @@ export const moderationRouter = router({
         columns: { ...publicUserColumns, bannedAt: true },
       }),
     ]);
-    return { reported, banned };
+    const accounts = new Map<string, { user: (typeof accountReports)[number]["user"]; reports: Omit<(typeof accountReports)[number], "user">[] }>();
+    for (const { user, ...report } of accountReports) {
+      const account = accounts.get(user.id);
+      if (account) account.reports.push(report);
+      else accounts.set(user.id, { user, reports: [report] });
+    }
+    return { accounts: Array.from(accounts.values()), reported, banned };
   }),
 
-  /** How many comments are waiting, for the menu. */
+  /** How many accounts and comments are waiting, for the menu. */
   count: adminProcedure.query(async ({ ctx }) => {
-    const [row] = await ctx.db.select({ count: sql<number>`COUNT(*)::int` }).from(entryComments).where(isNotNull(entryComments.hiddenAt));
-    return row?.count ?? 0;
+    const [[comments], [accounts]] = await Promise.all([
+      ctx.db.select({ count: sql<number>`COUNT(*)::int` }).from(entryComments).where(isNotNull(entryComments.hiddenAt)),
+      ctx.db.select({ count: sql<number>`COUNT(DISTINCT ${userReports.userId})::int` }).from(userReports).where(isNull(userReports.checkedAt)),
+    ]);
+    return (comments?.count ?? 0) + (accounts?.count ?? 0);
+  }),
+
+  /** Clears the reports about an account, with or without banning it. */
+  resolveAccount: adminProcedure.input(resolveUserReportSchema).mutation(async ({ input, ctx }) => {
+    await ctx.db.transaction(async (tx) => {
+      const waiting = and(eq(userReports.userId, input.userId), isNull(userReports.checkedAt), lte(userReports.createdAt, input.seenUpTo));
+      const cleared = await tx.update(userReports).set({ checkedAt: new Date() }).where(waiting).returning({ userId: userReports.userId });
+      if (cleared.length === 0) throw new TRPCError({ code: "NOT_FOUND", message: "That report has already been dealt with." });
+      if (input.action !== "ban") return;
+      const banned = await tx
+        .update(users)
+        .set({ bannedAt: new Date() })
+        .where(and(eq(users.id, input.userId), eq(users.isAdmin, false)))
+        .returning({ id: users.id });
+      if (banned.length === 0) throw new TRPCError({ code: "BAD_REQUEST", message: "You can’t ban your own account." });
+    });
+    return { ok: true };
   }),
 
   resolve: adminProcedure.input(resolveReportSchema).mutation(async ({ input, ctx }) => {

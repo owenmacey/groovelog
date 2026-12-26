@@ -173,6 +173,14 @@ export function EntryContent({ entryId }: { entryId: string }) {
 
           <div className="mt-3">
             <ScoreBlock overall={entry.overallRating} trackAvg={average(rated)} rated={rated.length} total={entry.tracks.length} />
+            {entry.favouriteTrack && (
+              <p className="pb-5 text-[15px] text-text-secondary">
+                Favourite song:{" "}
+                <Link href={`/track/${entry.favouriteTrack.spotifyId}`} className="font-semibold text-text-primary underline-offset-4 hover:underline">
+                  {entry.favouriteTrack.title}
+                </Link>
+              </p>
+            )}
           </div>
 
           <TrackGraph tracks={entry.tracks} className="mb-6 mt-1 lg:hidden" />
@@ -190,7 +198,7 @@ export function EntryContent({ entryId }: { entryId: string }) {
           {entry.tracks.length > 0 && (
             <section className="mt-12">
               <h2 className="mb-3 font-display text-xl font-bold tracking-[-0.01em]">Track by track</h2>
-              <EntryTracklist tracks={entry.tracks} />
+              <EntryTracklist tracks={entry.tracks} favouriteId={entry.favouriteTrackId} />
             </section>
           )}
         </div>

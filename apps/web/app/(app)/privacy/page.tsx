@@ -21,7 +21,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>What you do on Groovelog:</strong> albums you log, ratings, reviews, drafts, comments, likes, who you
-            follow, comments you report, when you last opened your Activity page, and the artists and genres you pick when you
+            follow, comments and accounts you report, when you last opened your Activity page, and the artists and genres you pick when you
             sign up (used to suggest albums).
           </li>
           <li>
@@ -37,7 +37,7 @@ export default function PrivacyPage() {
 
       <Section title="What’s public">
         <p>
-          <strong>Public:</strong> your username, display name, profile picture, bio, the top five songs you pick, published entries (ratings, track ratings
+          <strong>Public:</strong> your username, display name, profile picture, bio, the top five songs you pick, published entries (ratings, track ratings, favourite songs
           and reviews), your comments, how many likes something has, and who you follow and who follows you. Anyone can see these, logged in or not, and search engines may
           show them.
         </p>
@@ -45,8 +45,9 @@ export default function PrivacyPage() {
           <strong>Seen by the person it’s about:</strong> when you like someone’s entry or comment, they can see that it was you.
         </p>
         <p>
-          <strong>Seen only by the person who runs Groovelog:</strong> which comments you’ve reported. The person you report
-          is told that someone reported them, not who.
+          <strong>Seen only by the person who runs Groovelog:</strong> which comments and accounts you’ve reported, and
+          anything you write in a report. If you report a comment, the person who wrote it is told that someone reported it, not
+          who. If you report an account, that person isn’t told.
         </p>
         <p>
           <strong>Private:</strong> your email address, password, drafts, the artists and genres you picked at sign-up, and
@@ -58,7 +59,7 @@ export default function PrivacyPage() {
         <ul>
           <li>to run Groovelog: your log, your profile, feeds, and album suggestions;</li>
           <li>to keep accounts secure and keep out spam and bots;</li>
-          <li>to check reported comments and block accounts that break the rules;</li>
+          <li>to check reported comments and accounts, and block accounts that break the rules;</li>
           <li>to contact you about your account if we need to.</li>
         </ul>
         <p>

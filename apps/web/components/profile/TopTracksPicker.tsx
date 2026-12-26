@@ -69,7 +69,7 @@ export function TopTracksPicker({ onClose }: { onClose: () => void }) {
                 onChange={(e) => setSearch(e.target.value)}
                 aria-label="Search the songs you’ve rated"
                 placeholder="Search the songs you’ve rated"
-                className="h-11 w-full rounded-sm border border-border-default bg-bg-elevated px-3 text-base text-text-primary placeholder:text-text-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-gold"
+                className="h-11 w-full rounded-sm border border-border-default bg-bg-elevated px-3 text-[16px] text-text-primary sm:text-[15px] placeholder:text-text-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-gold"
               />
             </div>
           )}

@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
-import { eq, and, desc, lt, sql, inArray, ilike, or, ne } from "drizzle-orm";
-import { users, follows, ratings, feedEvents, albumEntries } from "@groovelog/db";
+import { eq, and, desc, gt, lt, sql, inArray, ilike, or, ne } from "drizzle-orm";
+import { users, follows, ratings, feedEvents, albumEntries, userReports } from "@groovelog/db";
 import {
   getUserProfileSchema,
   followUserSchema,
@@ -8,12 +8,16 @@ import {
   updateProfileSchema,
   searchUsersSchema,
   changeUsernameSchema,
+  reportUserSchema,
 } from "@groovelog/validators";
 import { router, publicProcedure, postingProcedure } from "../trpc";
 import { publicUserColumns } from "../lib/public-user";
 import { usernameIs } from "../lib/username";
 import { checkContent } from "../lib/moderation";
 import { deleteAvatarFile } from "../lib/avatar";
+
+const REPORTS_PER_DAY = 10;
+const DAY = 24 * 60 * 60 * 1000;
 
 export const userRouter = router({
   getProfile: publicProcedure
@@ -92,6 +96,31 @@ export const userRouter = router({
         isOwnProfile: currentUserId === user.id,
       };
     }),
+
+  /** Tells the owner about an account. Unlike a comment, nothing is hidden until they've looked. */
+  report: postingProcedure.input(reportUserSchema).mutation(async ({ input, ctx }) => {
+    const reporterId = ctx.user.id;
+    if (input.userId === reporterId) throw new TRPCError({ code: "BAD_REQUEST", message: "You can’t report your own account." });
+    const target = await ctx.db.query.users.findFirst({ where: eq(users.id, input.userId), columns: { id: true } });
+    if (!target) throw new TRPCError({ code: "NOT_FOUND", message: "That account isn’t here any more." });
+
+    await ctx.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`report:${reporterId}`}))`);
+      const [recent] = await tx
+        .select({ count: sql<number>`COUNT(*)::int` })
+        .from(userReports)
+        .where(and(eq(userReports.reporterId, reporterId), ne(userReports.userId, target.id), gt(userReports.createdAt, new Date(Date.now() - DAY))));
+      if ((recent?.count ?? 0) >= REPORTS_PER_DAY) {
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "You’ve reported a lot of accounts today. Try again tomorrow." });
+      }
+      const report = { reason: input.reason, note: input.note || null, createdAt: new Date(), checkedAt: null };
+      await tx
+        .insert(userReports)
+        .values({ userId: target.id, reporterId, ...report })
+        .onConflictDoUpdate({ target: [userReports.userId, userReports.reporterId], set: report });
+    });
+    return { ok: true };
+  }),
 
   follow: postingProcedure
     .input(followUserSchema)

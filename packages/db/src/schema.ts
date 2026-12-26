@@ -229,6 +229,8 @@ export const albumEntries = pgTable(
       .references(() => albums.id, { onDelete: "cascade" }),
     overallRating: smallint("overall_rating"),
     reviewBody: text("review_body"),
+    /** The one song they picked as their favourite. Any song on the album, rated or not. */
+    favouriteTrackId: text("favourite_track_id").references(() => tracks.id, { onDelete: "set null" }),
     status: entryStatusEnum("status").default("draft").notNull(),
     listenedAt: date("listened_at"),
     publishedAt: timestamp("published_at", { mode: "date" }),
@@ -338,6 +340,25 @@ export const commentReports = pgTable(
     createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.commentId, t.reporterId] }), index("comment_reports_reporter_created_idx").on(t.reporterId, t.createdAt)]
+);
+
+/** One person's report of another's account. Reporting the same account again replaces the first report. */
+export const userReports = pgTable(
+  "user_reports",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    reporterId: text("reporter_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    reason: varchar("reason", { length: 20 }).notNull(),
+    note: varchar("note", { length: 500 }),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+    /** Set once the owner has dealt with it. */
+    checkedAt: timestamp("checked_at", { mode: "date" }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.reporterId] }), index("user_reports_reporter_created_idx").on(t.reporterId, t.createdAt)]
 );
 
 export const commentLikes = pgTable(
@@ -468,6 +489,7 @@ export const tracksRelations = relations(tracks, ({ one }) => ({
 export const albumEntriesRelations = relations(albumEntries, ({ one, many }) => ({
   user: one(users, { fields: [albumEntries.userId], references: [users.id] }),
   album: one(albums, { fields: [albumEntries.albumId], references: [albums.id] }),
+  favouriteTrack: one(tracks, { fields: [albumEntries.favouriteTrackId], references: [tracks.id] }),
   linkedRatings: many(ratings),
   likes: many(entryLikes),
 }));
@@ -497,6 +519,11 @@ export const entryCommentsRelations = relations(entryComments, ({ one, many }) =
 export const commentReportsRelations = relations(commentReports, ({ one }) => ({
   comment: one(entryComments, { fields: [commentReports.commentId], references: [entryComments.id] }),
   reporter: one(users, { fields: [commentReports.reporterId], references: [users.id] }),
+}));
+
+export const userReportsRelations = relations(userReports, ({ one }) => ({
+  user: one(users, { fields: [userReports.userId], references: [users.id] }),
+  reporter: one(users, { fields: [userReports.reporterId], references: [users.id] }),
 }));
 
 export const userMusicPreferencesRelations = relations(userMusicPreferences, ({ one }) => ({

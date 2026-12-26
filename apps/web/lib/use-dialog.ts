@@ -18,7 +18,7 @@ export function useDialog(onClose: () => void) {
       if (e.key === "Escape") return onCloseRef.current();
       if (e.key !== "Tab" || !panelRef.current) return;
       // Tab goes round inside the panel, not off into the page behind it.
-      const stops = panelRef.current.querySelectorAll<HTMLElement>("a[href], button:not(:disabled), input:not(:disabled)");
+      const stops = panelRef.current.querySelectorAll<HTMLElement>("a[href], button:not(:disabled), input:not(:disabled), textarea");
       const [first, last] = [stops[0], stops[stops.length - 1]];
       const at = document.activeElement;
       if (e.shiftKey && (at === first || at === panelRef.current)) {

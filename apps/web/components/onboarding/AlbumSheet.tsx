@@ -9,6 +9,7 @@ import { HalfStarRating } from "@/components/rating/HalfStarRating";
 import { RatingInput } from "@/components/rating/RatingInput";
 import { ScoreBlock, TrackRows, average } from "@/components/landing/EntrySheet";
 import type { SheetTrack } from "@/components/landing/EntrySheet";
+import { FavouriteSelect } from "@/components/entry/FavouriteSelect";
 import { Button } from "@/components/ui/Button";
 import { formatRating } from "@/lib/utils";
 import { ShareCardButton } from "@/components/share/ShareCardDialog";
@@ -41,11 +42,13 @@ export function AlbumSheet({
 
   const [trackRatings, setTrackRatings] = useState<Record<string, number>>({});
   const [overall, setOverall] = useState<number | null>(null);
+  const [favourite, setFavourite] = useState<string | null>(null);
   const [review, setReview] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedEntryId, setSavedEntryId] = useState<string | null>(loggedEntryId);
   const [savedFirst] = useState(isFirst);
+  const [alreadyLogged] = useState(loggedEntryId !== null);
 
   const getOrCreateDraft = trpc.entry.getOrCreateDraft.useMutation();
   const rateTrack = trpc.entry.rateTrack.useMutation();
@@ -96,7 +99,9 @@ export function AlbumSheet({
       await updateDraft.mutateAsync({
         entryId: entry.id,
         overallRating: overall,
-        reviewBody: body.length > 0 ? body : null,
+        // Left out when blank: they may have started a draft of this album before, and blanks would erase it.
+        reviewBody: body || undefined,
+        favouriteTrackSpotifyId: favourite ?? undefined,
       });
       await publish.mutateAsync({ entryId: entry.id });
       setSavedEntryId(entry.id);
@@ -144,6 +149,7 @@ export function AlbumSheet({
         {savedEntryId ? (
           <SavedState
             first={savedFirst}
+            already={alreadyLogged}
             overall={overall}
             rated={rated.length}
             total={tracks.length}
@@ -180,6 +186,12 @@ export function AlbumSheet({
                     collapseAfter={Infinity}
                     onRate={(id, raw) => setTrackRatings((r) => ({ ...r, [id]: raw }))}
                   />
+                  <FavouriteSelect
+                    tracks={tracks.map((t) => ({ spotifyId: t.id, title: t.title }))}
+                    value={favourite}
+                    onChange={setFavourite}
+                    className="mt-8"
+                  />
                 </>
               )}
 
@@ -192,7 +204,7 @@ export function AlbumSheet({
                   onChange={(e) => setReview(e.target.value)}
                   maxLength={2000}
                   rows={4}
-                  className="w-full resize-y rounded-sm border border-border-default bg-bg-elevated px-3 py-2.5 text-[15px] leading-relaxed text-text-primary placeholder:text-text-secondary transition-colors hover:border-border-strong focus:border-border-accent focus:outline-none focus:ring-2 focus:ring-accent-gold"
+                  className="w-full resize-y rounded-sm border border-border-default bg-bg-elevated px-3 py-2.5 text-[16px] leading-relaxed text-text-primary sm:text-[15px] placeholder:text-text-secondary transition-colors hover:border-border-strong focus:border-border-accent focus:outline-none focus:ring-2 focus:ring-accent-gold"
                 />
               </label>
             </div>
@@ -221,6 +233,7 @@ export function AlbumSheet({
 
 function SavedState({
   first,
+  already,
   overall,
   rated,
   total,
@@ -231,6 +244,8 @@ function SavedState({
   onFinish,
 }: {
   first: boolean;
+  /** It was in their log before they opened it. */
+  already: boolean;
   overall: number | null;
   rated: number;
   total: number;
@@ -243,7 +258,7 @@ function SavedState({
   return (
     <div className="border-t border-border-default px-5 py-8 sm:px-8">
       <p className="font-display text-3xl font-bold leading-tight tracking-[-0.02em] text-text-primary">
-        {first ? "That’s your first entry." : "Saved to your log."}
+        {already ? "This one’s already in your log." : first ? "That’s your first entry." : "Saved to your log."}
       </p>
       {(overall !== null || rated > 0) && (
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-text-secondary">

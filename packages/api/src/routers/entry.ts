@@ -71,6 +71,7 @@ async function getFullEntry(db: DB, entryId: string) {
     where: eq(albumEntries.id, entryId),
     with: {
       album: { with: { artist: true } },
+      favouriteTrack: { columns: { id: true, spotifyId: true, title: true } },
       user: {
         columns: {
           id: true,
@@ -275,6 +276,16 @@ export const entryRouter = router({
         updateData.reviewBody = input.reviewBody;
       if (input.listenedAt !== undefined)
         updateData.listenedAt = input.listenedAt;
+      if (input.favouriteTrackSpotifyId === null) {
+        updateData.favouriteTrackId = null;
+      } else if (input.favouriteTrackSpotifyId !== undefined) {
+        const favourite = await ctx.db.query.tracks.findFirst({
+          where: and(eq(tracks.spotifyId, input.favouriteTrackSpotifyId), eq(tracks.albumId, entry.albumId)),
+          columns: { id: true },
+        });
+        if (!favourite) throw new TRPCError({ code: "BAD_REQUEST", message: "That song isn’t on this album" });
+        updateData.favouriteTrackId = favourite.id;
+      }
 
       await ctx.db
         .update(albumEntries)

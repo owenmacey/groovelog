@@ -117,6 +117,9 @@ function Card({ data, logo }: { data: CardData; logo: string }) {
   // Gold marks their favourites, but only when it picks a few out: not when half the album ties.
   const topCount = top === null ? 0 : rated.filter((t) => t.rating === top).length;
   const isTop = (t: CardTrack) => top !== null && topCount <= 3 && t.rating === top;
+  // The song they picked takes the gold title. With no pick, it goes to the top rated.
+  const picked = all.some((t) => t.isFavourite);
+  const isGold = (t: CardTrack) => (picked ? t.isFavourite : isTop(t));
   const multiDisc = all.some((t) => t.discNumber > 1);
   const label = (t: CardTrack) => (multiDisc ? `${t.discNumber}.${String(t.trackNumber).padStart(2, "0")}` : String(t.trackNumber).padStart(2, "0"));
 
@@ -203,11 +206,11 @@ function Card({ data, logo }: { data: CardData; logo: string }) {
 
       {/* Every track */}
       <div style={{ display: "flex", marginTop: 28 }}>
-        {layout === "rows" && <TrackRows tracks={all} rowH={rowH} label={label} isTop={isTop} />}
+        {layout === "rows" && <TrackRows tracks={all} rowH={rowH} label={label} isTop={isTop} isGold={isGold} />}
         {layout === "columns" && (
           <div style={{ display: "flex", gap: 48, width: INNER_W }}>
-            <TrackColumn tracks={all.slice(0, perColumn)} rowH={rowH} label={label} isTop={isTop} />
-            <TrackColumn tracks={all.slice(perColumn)} rowH={rowH} label={label} isTop={isTop} />
+            <TrackColumn tracks={all.slice(0, perColumn)} rowH={rowH} label={label} isTop={isTop} isGold={isGold} />
+            <TrackColumn tracks={all.slice(perColumn)} rowH={rowH} label={label} isTop={isTop} isGold={isGold} />
           </div>
         )}
         {layout === "strip" && <TrackStrip tracks={all} height={stripH} isTop={isTop} top={top} />}
@@ -229,17 +232,17 @@ function Card({ data, logo }: { data: CardData; logo: string }) {
   );
 }
 
-type TrackListProps = { tracks: CardTrack[]; rowH: number; label: (t: CardTrack) => string; isTop: (t: CardTrack) => boolean };
+type TrackListProps = { tracks: CardTrack[]; rowH: number; label: (t: CardTrack) => string; isTop: (t: CardTrack) => boolean; isGold: (t: CardTrack) => boolean };
 
 /** One row per track with stars; unrated tracks show a dash. */
-function TrackRows({ tracks, rowH, label, isTop }: TrackListProps) {
+function TrackRows({ tracks, rowH, label, isGold }: TrackListProps) {
   const roomy = rowH >= 58;
   return (
     <div style={{ display: "flex", flexDirection: "column", width: INNER_W, borderTop: `2px solid ${C.line}` }}>
       {tracks.map((t) => (
         <div key={`${t.discNumber}-${t.trackNumber}`} style={{ display: "flex", alignItems: "center", height: rowH, borderBottom: `2px solid ${C.line}` }}>
           <div style={{ display: "flex", width: 64, fontFamily: "Fragment", fontSize: 22, color: C.muted }}>{label(t)}</div>
-          <TrackTitle track={t} top={isTop(t)} size={roomy ? 28 : 26} />
+          <TrackTitle track={t} top={isGold(t)} size={roomy ? 28 : 26} />
           {t.rating !== null ? <Stars value={t.rating} size={roomy ? 28 : 24} /> : <Unrated />}
         </div>
       ))}
@@ -248,13 +251,13 @@ function TrackRows({ tracks, rowH, label, isTop }: TrackListProps) {
 }
 
 /** Half the tracklist, with number scores instead of stars so titles keep their room. */
-function TrackColumn({ tracks, rowH, label, isTop }: TrackListProps) {
+function TrackColumn({ tracks, rowH, label, isTop, isGold }: TrackListProps) {
   return (
     <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0, borderTop: `2px solid ${C.line}` }}>
       {tracks.map((t) => (
         <div key={`${t.discNumber}-${t.trackNumber}`} style={{ display: "flex", alignItems: "center", height: rowH, borderBottom: `2px solid ${C.line}` }}>
           <div style={{ display: "flex", width: 54, fontFamily: "Fragment", fontSize: 20, color: C.muted }}>{label(t)}</div>
-          <TrackTitle track={t} top={isTop(t)} size={24} />
+          <TrackTitle track={t} top={isGold(t)} size={24} />
           {t.rating !== null ? (
             <div style={{ display: "flex", fontFamily: "Fragment", fontSize: 24, color: isTop(t) ? C.gold : C.text }}>{score(t.rating)}</div>
           ) : (
@@ -268,21 +271,22 @@ function TrackColumn({ tracks, rowH, label, isTop }: TrackListProps) {
 
 function TrackTitle({ track, top, size }: { track: CardTrack; top: boolean; size: number }) {
   return (
-    <div
-      style={{
-        display: "flex",
-        flex: 1,
-        minWidth: 0,
-        fontSize: size,
-        fontWeight: top ? 600 : 400,
-        color: top ? C.gold : track.rating === null ? C.muted : C.text,
-        overflow: "hidden",
-        whiteSpace: "nowrap",
-        textOverflow: "ellipsis",
-        paddingRight: 20,
-      }}
-    >
-      {track.title}
+    <div style={{ display: "flex", flex: 1, minWidth: 0, alignItems: "center", paddingRight: 20 }}>
+      <div
+        style={{
+          display: "flex",
+          minWidth: 0,
+          fontSize: size,
+          fontWeight: top ? 600 : 400,
+          color: top ? C.gold : track.rating === null ? C.muted : C.text,
+          overflow: "hidden",
+          whiteSpace: "nowrap",
+          textOverflow: "ellipsis",
+        }}
+      >
+        {track.title}
+      </div>
+      {track.isFavourite && <div style={{ display: "flex", flexShrink: 0, marginLeft: 12, fontSize: 18, fontWeight: 600, color: C.gold }}>Favourite</div>}
     </div>
   );
 }
@@ -307,7 +311,8 @@ function TrackStrip({
   const gap = n > 50 ? 2 : 4;
   const barW = (INNER_W - gap * (n - 1)) / n;
   const marks = tracks.map((_, i) => i).filter((i) => i === 0 || i === n - 1 || ((i + 1) % 5 === 0 && n - 1 - i >= 3));
-  const favourites = top === null ? [] : tracks.filter((t) => t.rating === top);
+  const picked = tracks.find((t) => t.isFavourite);
+  const favourites = picked ? [picked] : top === null ? [] : tracks.filter((t) => t.rating === top);
   const named = favourites.slice(0, 3).map((t) => t.title);
   const rest = favourites.length - named.length;
   return (
@@ -340,10 +345,10 @@ function TrackStrip({
           </div>
         ))}
       </div>
-      {top !== null && (
+      {favourites.length > 0 && (
         <div style={{ display: "flex", marginTop: 24, height: 36, fontSize: 28, color: C.muted, whiteSpace: "nowrap" }}>
           <div style={{ display: "flex", flexShrink: 0 }}>
-            {favourites.length > 1 ? "Favourites" : "Favourite"}, {score(top)}:&nbsp;
+            {picked || top === null ? "Favourite song" : `${favourites.length > 1 ? "Favourites" : "Favourite"}, ${score(top)}`}:&nbsp;
           </div>
           <div style={{ display: "flex", flex: 1, minWidth: 0, color: favourites.length <= 3 ? C.gold : C.text, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis" }}>
             {named.join(", ")}

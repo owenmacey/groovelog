@@ -82,6 +82,7 @@ export const feedRouter = router({
           },
           with: {
             user: { columns: publicUserColumns },
+            favouriteTrack: { columns: { title: true } },
             album: {
               columns: { spotifyId: true, title: true, coverUrl: true },
               with: { artist: { columns: { name: true } } },

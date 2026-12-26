@@ -56,7 +56,8 @@ export default function TermsPage() {
         </p>
         <p>
           Members can report a comment. A reported comment is hidden until we’ve checked it, then it’s either put back or
-          deleted. Please only report comments you think break the rules.
+          deleted. Members can also report an account, which carries on as normal until we’ve checked it. Please only report
+          things you think break the rules.
         </p>
         <p>
           If your account is blocked, you can still log in, read the site and delete what you’ve posted, but you can’t post, rate,

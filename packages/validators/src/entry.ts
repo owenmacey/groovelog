@@ -9,6 +9,8 @@ export const updateDraftSchema = z.object({
   overallRating: z.number().int().min(1).max(10).nullable().optional(),
   reviewBody: z.string().max(2000).nullable().optional(),
   listenedAt: z.string().date().nullable().optional(),
+  /** Null clears it. */
+  favouriteTrackSpotifyId: z.string().min(1).nullable().optional(),
 });
 
 export const rateTrackSchema = z.object({

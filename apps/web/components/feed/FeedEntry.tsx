@@ -19,10 +19,12 @@ type Entry = Extract<Post, { kind: "entry" }>["entry"];
  * On wide screens the cover moves to the side, so the person, their rating and their words lead.
  */
 export function FeedEntry({ entry }: { entry: Entry }) {
-  const { id, user, album, overallRating, reviewBody, publishedAt, likeCount, isLiked, commentCount, tracks } = entry;
+  const { id, user, album, overallRating, reviewBody, publishedAt, likeCount, isLiked, commentCount, tracks, favouriteTrack } = entry;
   const review = reviewBody?.trim();
-  const favourite = tracks.length >= 3 ? favouriteScore(tracks) : null;
-  const favourites = tracks.filter((t) => t.rating === favourite).map((t) => t.title);
+  // Their own pick if they made one, or else whatever they rated highest.
+  const topScore = tracks.length >= 3 ? favouriteScore(tracks) : null;
+  const best = favouriteTrack ? [favouriteTrack.title] : tracks.filter((t) => t.rating === topScore).map((t) => t.title);
+  const bestLabel = favouriteTrack ? "Favourite song: " : best.length === 1 ? "Top track: " : "Top tracks: ";
 
   return (
     <article className="py-8 md:grid md:grid-cols-[17rem_minmax(0,1fr)] md:grid-rows-[auto_1fr] md:gap-x-10 md:py-12">
@@ -63,10 +65,10 @@ export function FeedEntry({ entry }: { entry: Entry }) {
         </div>
 
         {review && <p className="mt-4 line-clamp-6 whitespace-pre-line break-words text-base leading-relaxed text-text-primary md:mt-5 md:text-xl md:leading-relaxed">{review}</p>}
-        {favourites.length > 0 && (
+        {best.length > 0 && (
           <p className="mt-3 text-sm text-text-secondary md:mt-4 md:text-base">
-            {favourites.length === 1 ? "Top track: " : "Top tracks: "}
-            <span className="text-text-primary">{favourites.join(", ")}</span>
+            {bestLabel}
+            <span className="text-text-primary">{best.join(", ")}</span>
           </p>
         )}
 

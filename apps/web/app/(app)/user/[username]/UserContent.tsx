@@ -9,6 +9,7 @@ import { RatingSpread } from "@/components/profile/RatingSpread";
 import { TopAlbums, TopTracks } from "@/components/profile/TopRated";
 import { DayOneBadge } from "@/components/social/DayOneBadge";
 import { FollowButton } from "@/components/social/FollowButton";
+import { ReportAccountButton } from "@/components/social/ReportAccount";
 import { UserAvatar } from "@/components/social/UserAvatar";
 import { UserListModal } from "@/components/social/UserListModal";
 import { Button } from "@/components/ui/Button";
@@ -85,7 +86,10 @@ export function UserContent({ username }: { username: string }) {
                   Edit profile
                 </Link>
               ) : me ? (
-                <FollowButton userId={user.id} username={user.username} isFollowing={isFollowing} />
+                <div className="flex items-center gap-2">
+                  <FollowButton userId={user.id} username={user.username} isFollowing={isFollowing} />
+                  <ReportAccountButton userId={user.id} name={user.displayName} />
+                </div>
               ) : null}
             </div>
 

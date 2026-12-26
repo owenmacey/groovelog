@@ -107,7 +107,7 @@ The page is near-black and warm, and album covers supply the colour. Personality
 Warm neutrals and one gold. There is no light theme.
 
 ### Primary
-- **Gold** (`accent-gold`): the main button on a page, rating stars, favourite tracks, your own picks, the focus ring. It comes from the logo.
+- **Gold** (`accent-gold`): the main button on a page, rating stars, favourite songs, your own picks, the focus ring. It comes from the logo.
 - **Dim gold** (`accent-gold-dim`): ordinary bars in the track graph, so favourites stand out.
 - **Amber** (`accent-amber`): only for hovering over gold.
 - **Sage** (`accent-sage`): a song in someone's top five, always with the words "Top 5" or its number beside it. Nothing else.

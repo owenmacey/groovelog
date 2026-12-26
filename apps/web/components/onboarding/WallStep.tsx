@@ -31,10 +31,11 @@ export function WallStep({
 }) {
   const wallQuery = trpc.onboarding.getWall.useQuery(undefined, { staleTime: Infinity, retry: 1 });
   const [open, setOpen] = useState<WallAlbum | null>(null);
-  const [logged, setLogged] = useState<Record<string, string>>({}); // spotifyId → entryId
+  const [logged, setLogged] = useState<Record<string, string>>({}); // spotifyId → entryId, on this visit
 
   const source = wallQuery.data?.source ?? null;
   const personal = wallQuery.data?.albums ?? [];
+  const inLog: Record<string, string> = { ...wallQuery.data?.logged, ...logged };
 
   // Top a short wall up with well-known records so there's always enough to pick from.
   const { albums, toppedUp } = useMemo(() => {
@@ -125,7 +126,7 @@ export function WallStep({
           <ul className="grid grid-cols-3 gap-px bg-bg-base sm:grid-cols-5 lg:grid-cols-8">
             {albums.map((a, i) => (
               <li key={a.spotifyId} className="wall-cover" style={{ animationDelay: `${((i % 8) + Math.floor(i / 8)) * 40}ms` }}>
-                <WallCoverButton album={a} logged={Boolean(logged[a.spotifyId])} priority={i < 16} onOpen={() => setOpen(a)} />
+                <WallCoverButton album={a} logged={Boolean(inLog[a.spotifyId])} priority={i < 16} onOpen={() => setOpen(a)} />
               </li>
             ))}
           </ul>
@@ -141,7 +142,7 @@ export function WallStep({
       {open && (
         <AlbumSheet
           album={open}
-          loggedEntryId={logged[open.spotifyId] ?? null}
+          loggedEntryId={inLog[open.spotifyId] ?? null}
           isFirst={loggedCount === 0 && !hasPublishedEntry}
           profileHref={profileHref}
           onClose={() => setOpen(null)}
