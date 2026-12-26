@@ -167,6 +167,7 @@ The first-run flow from `PRODUCT.md`: **create account → music preferences →
 ### Phase 5: settings, auth polish and the design system (DONE, live)
 - **Settings** (`app/(app)/settings`) is the one place to edit a profile; "Edit profile" links to it.
 - **Deleting an account** (`auth.deleteAccount`, `lib/delete-account.ts`): asks for the password, five tries per 15 minutes, open to banned members, refused for `is_admin`. Foreign keys cascade from `users`; the code covers the rest (photo file, names in others' `followed` feed events, empty comment placeholders). **A new table holding member data needs a cascading `user_id`, or a line there.**
+- **Forgot password** (`lib/password-reset.ts`, `lib/email.ts`, `/forgot-password`, `/reset-password`): our own, not Better Auth's. Links are stored hashed in `verifications`, last an hour, work once, and using one logs the member out everywhere. Email goes through Resend (`RESEND_API_KEY`; sends from mail.groovelog.live, whose DNS records are at Namecheap). Without the key, local dev prints the email in the terminal and production says it didn't send.
 - **Profile photos** must be our own uploads (`isUploadedAvatar`). The old file is deleted when a photo is changed or removed. No Blob token locally, so test photos on the live site.
 - `/login?expired=1` is reachable with a session cookie, for cookies whose session no longer exists.
 

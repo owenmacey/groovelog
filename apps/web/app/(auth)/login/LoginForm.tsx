@@ -12,11 +12,13 @@ export function LoginForm() {
   const searchParams = useSearchParams();
   const intro = searchParams.has("registered")
     ? "Your account is ready. Log in with the email and password you just chose."
-    : searchParams.has("deleted")
-      ? "Your account has been deleted. It can take up to 10 minutes to disappear from every page."
-      : searchParams.has("expired")
-        ? "You’ve been logged out. Log in to carry on."
-        : "Pick up your log where you left it.";
+    : searchParams.has("reset")
+      ? "Your password is changed. Log in with the new one."
+      : searchParams.has("deleted")
+        ? "Your account has been deleted. It can take up to 10 minutes to disappear from every page."
+        : searchParams.has("expired")
+          ? "You’ve been logged out. Log in to carry on."
+          : "Pick up your log where you left it.";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
@@ -65,6 +67,15 @@ export function LoginForm() {
           autoComplete="current-password"
           required
         />
+
+        <p className="text-sm">
+          <Link
+            href="/forgot-password"
+            className="font-medium text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
+          >
+            Forgot your password?
+          </Link>
+        </p>
 
         {formError && (
           <p role="alert" className="text-sm text-error">

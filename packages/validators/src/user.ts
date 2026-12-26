@@ -26,8 +26,11 @@ export const usernameSchema = z
     { message: "Username contains an invalid character." }
   );
 
+/** Lowercase, because that's how login looks addresses up. */
+const emailSchema = z.string().trim().toLowerCase().email();
+
 export const registerSchema = z.object({
-  email: z.string().email(),
+  email: emailSchema,
   username: usernameSchema,
   password: z.string().min(8),
   displayName: displayNameSchema.optional(),
@@ -67,6 +70,15 @@ export function isUploadedAvatar(url: string): boolean {
     return false;
   }
 }
+
+export const requestPasswordResetSchema = z.object({ email: emailSchema });
+
+export const PASSWORD_MIN = 8;
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(1).max(200),
+  password: z.string().min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters`).max(200),
+});
 
 export const deleteAccountSchema = z.object({ password: z.string().min(1).max(200) });
 

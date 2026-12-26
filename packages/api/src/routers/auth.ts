@@ -3,11 +3,12 @@ import bcrypt from "bcryptjs";
 import { eq, and, sql } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
 import { users, accounts, follows } from "@groovelog/db";
-import { registerSchema, loginSchema, deleteAccountSchema } from "@groovelog/validators";
+import { registerSchema, loginSchema, deleteAccountSchema, requestPasswordResetSchema, resetPasswordSchema } from "@groovelog/validators";
 import { router, publicProcedure, protectedProcedure } from "../trpc";
 import { getAuth } from "../lib/auth";
 import { checkContent } from "../lib/moderation";
 import { deleteAccount } from "../lib/delete-account";
+import { resetPassword, sendResetLink } from "../lib/password-reset";
 import { tooManyTries } from "../lib/tries";
 import { verifyTurnstile } from "../lib/turnstile";
 
@@ -194,6 +195,32 @@ export const authRouter = router({
     });
 
     return user ?? null;
+  }),
+
+  /** Emails a reset link. The answer is the same whether or not the address has an account. */
+  requestPasswordReset: publicProcedure.input(requestPasswordResetSchema).mutation(async ({ input, ctx }) => {
+    const ip = ctx.req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const HOUR = 60 * 60;
+    if (await tooManyTries(ctx.redis, `reset-ip:${ip}`, 20, HOUR)) {
+      throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Too many tries. Wait an hour, then try again." });
+    }
+    if (await tooManyTries(ctx.redis, `reset-email:${input.email}`, 3, HOUR)) {
+      throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "You’ve asked for a few of these already. Check your spam folder, or try again in an hour." });
+    }
+    try {
+      await sendResetLink(ctx.db, input.email);
+    } catch (err) {
+      console.error("[auth.requestPasswordReset] not sent:", err instanceof Error ? err.message : err);
+      throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "That email didn’t send. Try again in a few minutes." });
+    }
+    return { ok: true };
+  }),
+
+  resetPassword: publicProcedure.input(resetPasswordSchema).mutation(async ({ input, ctx }) => {
+    if (!(await resetPassword(ctx.db, input.token, input.password))) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "This link has expired or already been used." });
+    }
+    return { ok: true };
   }),
 
   /** Deletes the account for good. Open to banned members too: leaving is always allowed. */

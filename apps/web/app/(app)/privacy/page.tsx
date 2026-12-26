@@ -60,7 +60,7 @@ export default function PrivacyPage() {
           <li>to run Groovelog: your log, your profile, feeds, and album suggestions;</li>
           <li>to keep accounts secure and keep out spam and bots;</li>
           <li>to check reported comments and accounts, and block accounts that break the rules;</li>
-          <li>to contact you about your account if we need to.</li>
+          <li>to email you a link if you ask to reset your password, and to contact you about your account if we need to.</li>
         </ul>
         <p>
           We don’t sell your information, show ads, or use third-party analytics or advertising trackers. We don’t send
@@ -75,6 +75,7 @@ export default function PrivacyPage() {
           <li><strong>Neon</strong> hosts the database.</li>
           <li>A <strong>Redis</strong> caching service keeps short-lived copies of music data and album suggestions.</li>
           <li><strong>Cloudflare</strong> runs the robot check at sign-up.</li>
+          <li><strong>Resend</strong> delivers the email we send you if you ask to reset your password.</li>
           <li>
             <strong>Spotify</strong> supplies album, track and artist information. We ask Spotify for music data; we don’t send it
             your personal information.

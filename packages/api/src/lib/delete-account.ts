@@ -1,7 +1,8 @@
 import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
-import { entryComments, feedEvents, users } from "@groovelog/db";
+import { entryComments, feedEvents, users, verifications } from "@groovelog/db";
 import type { DB } from "@groovelog/db";
 import { deleteAvatarFile } from "./avatar";
+import { resetLinksOf } from "./password-reset";
 
 /**
  * Deletes an account and everything tied to it. The database removes the entries, ratings, comments, likes,
@@ -21,6 +22,8 @@ export async function deleteAccount(db: DB, userId: string) {
 
     // Other people's "followed" records hold a copy of this person's name.
     await tx.delete(feedEvents).where(and(eq(feedEvents.type, "followed"), sql`${feedEvents.payload}->>'targetUserId' = ${userId}`));
+
+    await tx.delete(verifications).where(resetLinksOf(userId));
 
     const [gone] = await tx.delete(users).where(eq(users.id, userId)).returning({ avatarUrl: users.avatarUrl });
 
