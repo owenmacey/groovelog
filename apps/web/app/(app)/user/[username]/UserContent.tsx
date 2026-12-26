@@ -172,7 +172,7 @@ export function UserContent({ username }: { username: string }) {
       </div>
 
       {modal && (
-        <UserListModal userId={user.id} mode={modal} isOpen={true} onClose={() => setModal(null)} viewerUserId={me?.id} />
+        <UserListModal key={modal} userId={user.id} name={isOwnProfile ? null : user.displayName} mode={modal} onClose={() => setModal(null)} />
       )}
     </PageShell>
   );

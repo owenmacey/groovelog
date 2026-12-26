@@ -308,6 +308,12 @@ export const entryRouter = router({
           });
       }
 
+      // Drafts are listed by when they were last worked on, and rating a track is work.
+      await ctx.db
+        .update(albumEntries)
+        .set({ updatedAt: new Date() })
+        .where(and(eq(albumEntries.id, input.entryId), eq(albumEntries.status, "draft")));
+
       const full = await getFullEntry(ctx.db, input.entryId);
       if (!full) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
       return full;
@@ -772,6 +778,9 @@ export const entryRouter = router({
       orderBy: [desc(albumEntries.updatedAt)],
       with: {
         album: { with: { artist: true } },
+      },
+      extras: {
+        tracksRated: sql<number>`(select count(*)::int from ratings r where r.album_entry_id = ${albumEntries.id} and r.target_type = 'track')`.as("tracks_rated"),
       },
     });
   }),

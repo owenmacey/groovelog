@@ -17,6 +17,7 @@ export function FollowButton({
   isFollowing: serverValue,
 }: FollowButtonProps) {
   const utils = trpc.useUtils();
+  const { data: me } = trpc.auth.me.useQuery();
   const [isFollowing, setIsFollowing] = useState(serverValue);
   const [isHovered, setIsHovered] = useState(false);
 
@@ -56,16 +57,19 @@ export function FollowButton({
   });
 
   const pending = followMutation.isPending;
+  // Nothing to press when logged out, or beside your own name in a list.
+  if (!me || me.id === userId) return null;
   const showUnfollow = isFollowing && isHovered && !pending;
 
   return (
     <Button
       variant={showUnfollow ? "danger" : isFollowing ? "secondary" : "primary"}
-      size="sm"
+      className="h-9 min-w-[6.25rem] shrink-0 rounded-sm px-3 font-semibold"
       loading={pending}
       onClick={() => followMutation.mutate({ userId })}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
+      // Mouse only: a tap leaves "hover" on, which would turn a fresh follow into a red Unfollow.
+      onPointerEnter={(e) => setIsHovered(e.pointerType === "mouse")}
+      onPointerLeave={() => setIsHovered(false)}
     >
       {showUnfollow ? "Unfollow" : isFollowing ? "Following" : "Follow"}
     </Button>
