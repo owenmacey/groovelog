@@ -17,7 +17,7 @@ pnpm 9 monorepo with Turborepo. Node 20+.
 | `packages/db` | Drizzle ORM schema (`src/schema.ts`), seed, one-off migration script. |
 | `packages/validators` | Zod schemas shared by API and web. |
 | `PRODUCT.md` | Product brief and brand rules (owner-approved). |
-| `design.md` (untracked) | **Outdated** original design spec. Don't follow it; Phase 5 replaces it with a new `DESIGN.md`. |
+| `DESIGN.md` | How the site looks and why: colours, fonts, layout, components, the owner's likes and dislikes. Read it before any visual work, and update it when the look changes. |
 | `groovelog-phase1-prompt.md` | The original MVP build prompt. Historical only; its design section is superseded. |
 | `.claude/skills/impeccable/` (untracked) | The Impeccable design skill used for the redesign. |
 
@@ -72,14 +72,14 @@ The local database is **separate from production**. The owner's real account and
 - **Logged-in screenshots:** sign in with a POST to `/api/auth/sign-in/email`, then set the returned cookies in headless Chrome over raw CDP (Node's built-in `WebSocket` is enough; no puppeteer needed).
 - **Typecheck:** run from `apps/web`: `node node_modules/typescript/bin/tsc --noEmit -p .` (`npx tsc` fails with a module path error here). `pnpm typecheck` runs it across packages via turbo.
 - **Dev server errors like `Cannot read properties of undefined (reading 'call')`**, or a 500 on every page about exporting `metadata` from a client file, after many edits are a stale webpack cache: stop the server, delete `apps/web/.next`, restart.
-- **Git:** this shell has no git identity configured. Commit with `git -c user.name="Owen Macey" -c user.email="118318904+JustDiggs@users.noreply.github.com" commit …` (the identity on existing commits) rather than changing config. Commit and push only when the owner asks. Never commit `.env*`, `.claude/skills/` or `design.md`.
+- **Git:** this shell has no git identity configured. Commit with `git -c user.name="Owen Macey" -c user.email="118318904+JustDiggs@users.noreply.github.com" commit …` (the identity on existing commits) rather than changing config. Commit and push only when the owner asks. Never commit `.env*` or `.claude/skills/`.
 - The `server-only` package isn't installed; don't import it.
 
 ---
 
 ## Design direction (decided with the owner, Dec 2026)
 
-The full rules are in `PRODUCT.md`. The essentials, plus feedback the owner gave during Phase 1:
+The full rules are in `PRODUCT.md` (what we say) and `DESIGN.md` (how it looks). The essentials, plus feedback the owner gave during Phase 1:
 
 - **Look: "the usual".** A dark, warm, confident music-site look at the craft level of Letterboxd, AOTY or Musicboard, with the existing palette (near-black `--bg-base #0D0C0A`, warm off-white text, gold accent `accent-gold`). Keep the owner's logo `apps/web/public/logo.png`.
 - **Fonts:** Bricolage Grotesque (`font-display`), Schibsted Grotesk (`font-body`, the default) and Fragment Mono (`font-mono`, data only), on every page. Loaded once in `apps/web/lib/fonts.ts` and put on `<html>`, **self-hosted** with `next/font/local` from `apps/web/assets/fonts/web/` (variable woff2, latin subset). Don't go back to `next/font/google` or a Google Fonts `@import`: a bad Google Fonts response failed a Vercel build (Dec 2026), and the Privacy Policy doesn't list Google.
@@ -93,7 +93,7 @@ The full rules are in `PRODUCT.md`. The essentials, plus feedback the owner gave
 
 ## Redesign plan and status
 
-**Phases 1 to 4, and comments, reports, bans and the Activity page, are finished and live** (the last on 2026-12-25). Next is Phase 5. Start each on a new branch off an up-to-date `main`. Pushing to `main` deploys to production, so always ask first.
+**All five phases, and comments, reports, bans and the Activity page, are finished and live** (2026-12-25). Start new work on a new branch off an up-to-date `main`. Pushing to `main` deploys to production, so always ask first.
 
 ### Phase 1: landing page and public pages (DONE)
 Commits `80a802c` and `166aab9`.
@@ -161,15 +161,14 @@ The first-run flow from `PRODUCT.md`: **create account → music preferences →
 - **Changing the live database:** the comment tables, the new `users` columns and the owner's `is_admin` were added to Neon on 2026-12-25. For later schema changes, update Neon before deploying (with the owner's yes): full-row `users` queries, including login, fail if a column is missing.
 - The Terms and Privacy pages describe all of this; keep them in step.
 
-### Phase 5: settings, auth polish and the design system (live, except DESIGN.md)
+### Phase 5: settings, auth polish and the design system (DONE, live)
 - **Settings** (`app/(app)/settings`) is the one place to edit a profile; "Edit profile" links to it.
 - **Deleting an account** (`auth.deleteAccount`, `lib/delete-account.ts`): asks for the password, five tries per 15 minutes, open to banned members, refused for `is_admin`. Foreign keys cascade from `users`; the code covers the rest (photo file, names in others' `followed` feed events, empty comment placeholders). **A new table holding member data needs a cascading `user_id`, or a line there.**
 - **Profile photos** must be our own uploads (`isUploadedAvatar`). The old file is deleted when a photo is changed or removed. No Blob token locally, so test photos on the live site.
 - `/login?expired=1` is reachable with a session cookie, for cookies whose session no longer exists.
 
 - **Drafts** and the followers pop-up are redesigned; the old fonts, the `.landing` class and the per-page font wrappers are gone.
-
-Still to do: write a new `DESIGN.md` from the code (Impeccable `document` command) to replace the outdated root `design.md`.
+- `DESIGN.md` was written from the code. Its "Known gaps" (error text, empty stars and placeholders are too dark) are the next small fixes.
 
 ---
 
