@@ -17,24 +17,29 @@ import type { WallAlbum } from "./types";
 
 /**
  * An album opened from the wall, over the wall rather than on a new page.
- * Ratings stay local until "Save to my log", which creates the entry, saves
- * each track rating and the separate overall rating, then publishes it.
+ * Ratings stay local until they save. "Save to my log" creates the entry, saves each track
+ * rating and the separate overall rating, then publishes it. "Save as draft" stops before
+ * publishing. An album they've already started opens with what they had.
  */
 export function AlbumSheet({
   album,
   loggedEntryId,
+  draftEntryId,
   isFirst,
   profileHref,
   onClose,
   onLogged,
+  onDrafted,
   onFinish,
 }: {
   album: WallAlbum;
   loggedEntryId: string | null;
+  draftEntryId: string | null;
   isFirst: boolean;
   profileHref: string;
   onClose: () => void;
   onLogged: (entryId: string) => void;
+  onDrafted: (entryId: string) => void;
   onFinish: () => void;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -44,11 +49,31 @@ export function AlbumSheet({
   const [overall, setOverall] = useState<number | null>(null);
   const [favourite, setFavourite] = useState<string | null>(null);
   const [review, setReview] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<"log" | "draft" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [savedEntryId, setSavedEntryId] = useState<string | null>(loggedEntryId);
   const [savedFirst] = useState(isFirst);
-  const [alreadyLogged] = useState(loggedEntryId !== null);
+  const [alreadyLogged, setAlreadyLogged] = useState(loggedEntryId !== null);
+  const [savedAsDraft, setSavedAsDraft] = useState(false);
+
+  // Fixed when it opens: saving a draft tells the wall about it, which shouldn't reload the form.
+  const [startedId] = useState(loggedEntryId === null ? draftEntryId : null);
+  const started = trpc.entry.getEntry.useQuery(
+    { entryId: startedId ?? "" },
+    { enabled: startedId !== null, gcTime: 0, retry: 1, refetchOnWindowFocus: false }
+  );
+  const [filledIn, setFilledIn] = useState(false);
+  useEffect(() => {
+    if (!started.data || filledIn) return;
+    setTrackRatings(Object.fromEntries(started.data.trackRatings.map((r) => [r.track.spotifyId, r.rating])));
+    setOverall(started.data.overallRating);
+    setReview(started.data.reviewBody ?? "");
+    setFavourite(started.data.favouriteTrack?.spotifyId ?? null);
+    setFilledIn(true);
+  }, [started.data, filledIn]);
+  // A draft deleted in the meantime is no reason to stop: start again from blank.
+  const draftGone = started.error?.data?.code === "NOT_FOUND";
+  const draftReady = startedId === null || filledIn || draftGone;
 
   const getOrCreateDraft = trpc.entry.getOrCreateDraft.useMutation();
   const rateTrack = trpc.entry.rateTrack.useMutation();
@@ -81,15 +106,23 @@ export function AlbumSheet({
     rating: trackRatings[track.spotifyId] ?? null,
   }));
   const rated = Object.values(trackRatings);
-  const canSave = overall !== null;
+  const canSave = overall !== null && draftReady;
+  const canDraft = draftReady && (overall !== null || rated.length > 0 || review.trim() !== "" || favourite !== null);
   const year = album.year ?? details.data?.album.releaseDate?.slice(0, 4) ?? null;
 
-  async function save() {
-    if (!canSave || saving) return;
-    setSaving(true);
+  async function save(as: "log" | "draft") {
+    if (saving || !(as === "log" ? canSave : canDraft)) return;
+    setSaving(as);
     setError(null);
     try {
       const entry = await getOrCreateDraft.mutateAsync({ albumSpotifyId: album.spotifyId });
+      if (entry.status === "published") {
+        // Logged somewhere else since the wall loaded. Leave that entry alone.
+        setAlreadyLogged(true);
+        setSavedEntryId(entry.id);
+        onLogged(entry.id);
+        return;
+      }
       await Promise.all(
         Object.entries(trackRatings).map(([trackSpotifyId, rating]) =>
           rateTrack.mutateAsync({ entryId: entry.id, trackSpotifyId, rating })
@@ -98,19 +131,22 @@ export function AlbumSheet({
       const body = review.trim();
       await updateDraft.mutateAsync({
         entryId: entry.id,
-        overallRating: overall,
-        // Left out when blank: they may have started a draft of this album before, and blanks would erase it.
-        reviewBody: body || undefined,
-        favouriteTrackSpotifyId: favourite ?? undefined,
+        overallRating: overall ?? (filledIn ? null : undefined),
+        // A blank only erases something if they were shown it and cleared it. Otherwise it's left out,
+        // in case there's a draft of this album the wall didn't know about.
+        reviewBody: body || (filledIn ? null : undefined),
+        favouriteTrackSpotifyId: favourite ?? (filledIn ? null : undefined),
       });
-      await publish.mutateAsync({ entryId: entry.id });
+      if (as === "log") await publish.mutateAsync({ entryId: entry.id });
+      setSavedAsDraft(as === "draft");
       setSavedEntryId(entry.id);
-      onLogged(entry.id);
+      if (as === "log") onLogged(entry.id);
+      else onDrafted(entry.id);
       panelRef.current?.scrollTo({ top: 0 });
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : "That didn’t save. Try again in a minute.");
     } finally {
-      setSaving(false);
+      setSaving(null);
     }
   }
 
@@ -150,8 +186,9 @@ export function AlbumSheet({
           <SavedState
             first={savedFirst}
             already={alreadyLogged}
-            overall={overall}
-            rated={rated.length}
+            draft={savedAsDraft}
+            overall={alreadyLogged ? null : overall}
+            rated={alreadyLogged ? 0 : rated.length}
             total={tracks.length}
             entryId={savedEntryId}
             albumTitle={album.title}
@@ -159,6 +196,14 @@ export function AlbumSheet({
             onPickAnother={onClose}
             onFinish={onFinish}
           />
+        ) : !draftReady ? (
+          <div className="border-t border-border-default px-5 py-6 sm:px-8">
+            {started.isError ? (
+              <p className="text-text-secondary">Your draft of this one didn’t load. Close it and try again in a minute.</p>
+            ) : (
+              <div role="status" aria-label="Loading your draft" className="skeleton h-60 w-full rounded-sm" />
+            )}
+          </div>
         ) : (
           <>
             <div className="flex-1 px-5 pb-8 sm:px-8">
@@ -217,11 +262,16 @@ export function AlbumSheet({
               )}
               <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
                 <p className="text-sm text-text-secondary">
-                  {canSave ? "It goes on your profile when you save." : "Give the album an overall rating to save it."}
+                  {canSave ? "It goes on your profile when you save it to your log." : "Give the album an overall rating to log it, or save a draft for later."}
                 </p>
-                <Button size="lg" className="rounded-sm" onClick={save} disabled={!canSave} loading={saving}>
-                  Save to my log
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="secondary" size="lg" className="rounded-sm px-5" onClick={() => void save("draft")} disabled={!canDraft || saving !== null} loading={saving === "draft"}>
+                    Save as draft
+                  </Button>
+                  <Button size="lg" className="rounded-sm px-5" onClick={() => void save("log")} disabled={!canSave || saving !== null} loading={saving === "log"}>
+                    Save to my log
+                  </Button>
+                </div>
               </div>
             </div>
           </>
@@ -234,6 +284,7 @@ export function AlbumSheet({
 function SavedState({
   first,
   already,
+  draft,
   overall,
   rated,
   total,
@@ -246,6 +297,7 @@ function SavedState({
   first: boolean;
   /** It was in their log before they opened it. */
   already: boolean;
+  draft: boolean;
   overall: number | null;
   rated: number;
   total: number;
@@ -258,7 +310,7 @@ function SavedState({
   return (
     <div className="border-t border-border-default px-5 py-8 sm:px-8">
       <p className="font-display text-3xl font-bold leading-tight tracking-[-0.02em] text-text-primary">
-        {already ? "This one’s already in your log." : first ? "That’s your first entry." : "Saved to your log."}
+        {draft ? "Saved to your drafts." : already ? "This one’s already in your log." : first ? "That’s your first entry." : "Saved to your log."}
       </p>
       {(overall !== null || rated > 0) && (
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-text-secondary">
@@ -276,14 +328,18 @@ function SavedState({
         </div>
       )}
 
+      {draft && <p className="mt-3 text-[15px] text-text-secondary">Only you can see it. Finish it here, or from Drafts in the menu.</p>}
+
       <div className="mt-8 flex flex-wrap items-center gap-3">
-        <ShareCardButton
-          entryId={entryId}
-          albumTitle={albumTitle}
-          className="inline-flex h-11 items-center gap-2 rounded-sm bg-accent-gold px-6 text-base font-semibold text-text-inverse transition-colors hover:bg-accent-amber focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-gold focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface"
-        >
-          Share this rating
-        </ShareCardButton>
+        {!draft && (
+          <ShareCardButton
+            entryId={entryId}
+            albumTitle={albumTitle}
+            className="inline-flex h-11 items-center gap-2 rounded-sm bg-accent-gold px-6 text-base font-semibold text-text-inverse transition-colors hover:bg-accent-amber focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-gold focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface"
+          >
+            Share this rating
+          </ShareCardButton>
+        )}
         <button
           type="button"
           onClick={onPickAnother}
@@ -303,8 +359,8 @@ function SavedState({
         >
           Next: invite friends
         </a>
-        <Link href={`/entry/${entryId}`} className="font-semibold text-text-primary underline underline-offset-4 decoration-border-strong hover:decoration-text-primary">
-          See the entry
+        <Link href={draft ? "/drafts" : `/entry/${entryId}`} className="font-semibold text-text-primary underline underline-offset-4 decoration-border-strong hover:decoration-text-primary">
+          {draft ? "See your drafts" : "See the entry"}
         </Link>
       </div>
 

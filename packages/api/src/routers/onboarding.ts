@@ -250,17 +250,19 @@ export const onboardingRouter = router({
         where: eq(userMusicPreferences.userId, ctx.user.id),
       }),
       ctx.db
-        .select({ spotifyId: albums.spotifyId, entryId: albumEntries.id })
+        .select({ spotifyId: albums.spotifyId, entryId: albumEntries.id, status: albumEntries.status })
         .from(albumEntries)
         .innerJoin(albums, eq(albums.id, albumEntries.albumId))
-        .where(and(eq(albumEntries.userId, ctx.user.id), eq(albumEntries.status, "published"))),
+        .where(eq(albumEntries.userId, ctx.user.id)),
     ]);
-    /** Spotify id → entry, for albums already in their log: opening one must not offer a blank form over it. */
-    const logged = Object.fromEntries(entries.map((e) => [e.spotifyId, e.entryId]));
-    if (!prefs || prefs.source === "skipped") return { albums: [] as WallAlbum[], source: prefs?.source ?? null, logged };
+    /** Spotify id → entry, for albums they've logged or started: opening one must not offer a blank form over it. */
+    const byStatus = (status: "published" | "draft") =>
+      Object.fromEntries(entries.filter((e) => e.status === status).map((e) => [e.spotifyId, e.entryId]));
+    const mine = { logged: byStatus("published"), drafts: byStatus("draft") };
+    if (!prefs || prefs.source === "skipped") return { albums: [] as WallAlbum[], source: prefs?.source ?? null, ...mine };
 
     const wall = await buildWall(ctx, { artists: await nameArtists(ctx, prefs.artistSpotifyIds), genres: prefs.genres });
-    return { albums: wall, source: prefs.source, logged };
+    return { albums: wall, source: prefs.source, ...mine };
   }),
 
   /**

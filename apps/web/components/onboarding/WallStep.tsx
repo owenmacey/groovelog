@@ -33,9 +33,12 @@ export function WallStep({
   const [open, setOpen] = useState<WallAlbum | null>(null);
   const [logged, setLogged] = useState<Record<string, string>>({}); // spotifyId → entryId, on this visit
 
+  const [drafted, setDrafted] = useState<Record<string, string>>({}); // the same, for ones saved as drafts
+
   const source = wallQuery.data?.source ?? null;
   const personal = wallQuery.data?.albums ?? [];
   const inLog: Record<string, string> = { ...wallQuery.data?.logged, ...logged };
+  const inDrafts: Record<string, string> = { ...wallQuery.data?.drafts, ...drafted };
 
   // Top a short wall up with well-known records so there's always enough to pick from.
   const { albums, toppedUp } = useMemo(() => {
@@ -126,7 +129,7 @@ export function WallStep({
           <ul className="grid grid-cols-3 gap-px bg-bg-base sm:grid-cols-5 lg:grid-cols-8">
             {albums.map((a, i) => (
               <li key={a.spotifyId} className="wall-cover" style={{ animationDelay: `${((i % 8) + Math.floor(i / 8)) * 40}ms` }}>
-                <WallCoverButton album={a} logged={Boolean(inLog[a.spotifyId])} priority={i < 16} onOpen={() => setOpen(a)} />
+                <WallCoverButton album={a} logged={Boolean(inLog[a.spotifyId])} draft={Boolean(inDrafts[a.spotifyId])} priority={i < 16} onOpen={() => setOpen(a)} />
               </li>
             ))}
           </ul>
@@ -143,10 +146,12 @@ export function WallStep({
         <AlbumSheet
           album={open}
           loggedEntryId={inLog[open.spotifyId] ?? null}
+          draftEntryId={inDrafts[open.spotifyId] ?? null}
           isFirst={loggedCount === 0 && !hasPublishedEntry}
           profileHref={profileHref}
           onClose={() => setOpen(null)}
           onFinish={onFinish}
+          onDrafted={(entryId) => setDrafted((d) => ({ ...d, [open.spotifyId]: entryId }))}
           onLogged={(entryId) => {
             if (!logged[open.spotifyId]) onLogged();
             setLogged((l) => ({ ...l, [open.spotifyId]: entryId }));
@@ -160,11 +165,13 @@ export function WallStep({
 function WallCoverButton({
   album,
   logged,
+  draft,
   priority,
   onOpen,
 }: {
   album: WallAlbum;
   logged: boolean;
+  draft: boolean;
   priority: boolean;
   onOpen: () => void;
 }) {
@@ -172,10 +179,10 @@ function WallCoverButton({
     <button
       type="button"
       onClick={onOpen}
-      aria-label={`${album.title} by ${album.artist}${logged ? ", in your log" : ""}`}
+      aria-label={`${album.title} by ${album.artist}${logged ? ", in your log" : draft ? ", in your drafts" : ""}`}
       className={wallCoverClass}
     >
-      <WallCover album={album} logged={logged} eager={priority} />
+      <WallCover album={album} logged={logged} draft={draft && !logged} eager={priority} />
     </button>
   );
 }
