@@ -78,7 +78,9 @@ export default function PrivacyPage() {
           <li><strong>Resend</strong> delivers the email we send you if you ask to reset your password.</li>
           <li>
             <strong>Spotify</strong> supplies album, track and artist information. We ask Spotify for music data; we don’t send it
-            your personal information.
+            your personal information. If you press play on a song, Spotify’s own player loads in your browser, and Spotify can see
+            things like your IP address and use cookies, under{" "}
+            <a href="https://www.spotify.com/legal/privacy-policy/" className="font-semibold text-text-primary underline underline-offset-4 decoration-border-strong hover:decoration-text-primary">its own privacy policy</a>.
           </li>
         </ul>
         <p>These services may store data in the United States or other countries.</p>
@@ -87,7 +89,7 @@ export default function PrivacyPage() {
       <Section title="Cookies">
         <p>
           Groovelog sets one cookie of its own: the sign-in cookie that keeps you logged in. Cloudflare may set its own cookie
-          during the robot check. There are no advertising or analytics cookies.
+          during the robot check, and Spotify may set its own if you press play on a song. Groovelog has no advertising or analytics cookies.
         </p>
       </Section>
 

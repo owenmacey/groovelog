@@ -176,6 +176,10 @@ The first-run flow from `PRODUCT.md`: **create account → music preferences →
 
 ---
 
+### Song snippets (DONE, live)
+- In the album editor each song has a play button (the icon and the title together, so it's easy to tap) that opens one Spotify embedded player above the Done button (`components/entry/SnippetPlayer.tsx`, `lib/spotify-player.ts`). Nothing loads from Spotify until someone presses play; the Privacy page says so, so keep it that way.
+- The player's look, and its "Get Spotify" message after a preview, are Spotify's and can't be restyled. The welcome flow's album sheet doesn't have it.
+
 ### Decided against
 - **Private or followers-only posts** (29 Dec 2026): built, then the owner changed their mind before it went live. Don't add them without asking.
 

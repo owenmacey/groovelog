@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { trpc } from "@/lib/trpc";
 import { AutoSaveIndicator, type SaveStatus } from "./AutoSaveIndicator";
 import { FavouriteSelect } from "./FavouriteSelect";
+import { SnippetPlayer, useSnippetPlayer } from "./SnippetPlayer";
 import { TrackRatingsList, type TrackItem } from "./TrackRatingsList";
 
 export type EntryData = NonNullable<inferRouterOutputs<AppRouter>["entry"]["getOrCreateDraft"]>;
@@ -51,6 +52,7 @@ export function EntryEditor({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"close" | "publish" | "unpublish" | "delete" | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const player = useSnippetPlayer();
 
   const updateDraft = trpc.entry.updateDraft.useMutation();
   const rateTrack = trpc.entry.rateTrack.useMutation();
@@ -194,7 +196,14 @@ export function EntryEditor({
           <h3 className="mb-3 mt-3 text-[15px] font-semibold text-text-primary">
             Track by track <span className="font-normal text-text-secondary">if you like</span>
           </h3>
-          <TrackRatingsList tracks={albumTracks} ratings={trackRatings} onRate={rate} />
+          <TrackRatingsList
+            tracks={albumTracks}
+            ratings={trackRatings}
+            onRate={rate}
+            onPlay={player.press}
+            openId={player.track?.spotifyId ?? null}
+            playingId={player.isPlaying ? (player.track?.spotifyId ?? null) : null}
+          />
           <FavouriteSelect tracks={albumTracks} value={details.favourite} onChange={(favourite) => change({ favourite })} className="mt-9" />
         </>
       )}
@@ -275,6 +284,7 @@ export function EntryEditor({
       </div>
 
       <div className="sticky bottom-0 z-20 mt-6 border-t border-border-default bg-bg-base py-4">
+        <SnippetPlayer {...player} />
         {error && (
           <p role="alert" className="mb-3 text-sm text-error">
             {error}

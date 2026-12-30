@@ -6,7 +6,7 @@ import { Star, starFill } from "./HalfStarRating";
 
 const cells = {
   /** One track in a list. */
-  track: "h-11 w-10 sm:w-8",
+  track: "h-12 w-10 sm:h-11 sm:w-8",
   /** The whole album. */
   album: "h-14 w-12",
 };
