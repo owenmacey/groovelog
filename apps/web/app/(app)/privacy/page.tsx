@@ -38,8 +38,8 @@ export default function PrivacyPage() {
       <Section title="What’s public">
         <p>
           <strong>Public:</strong> your username, display name, profile picture, bio, the top five songs you pick, published entries (ratings, track ratings, favourite songs
-          and reviews), your comments, how many likes something has, and who you follow and who follows you. Anyone can see these, logged in or not, and search engines may
-          show them.
+          and reviews), your comments, how many likes something has, and who you follow and who follows you. Anyone can see these, logged in or not, and search engines
+          and AI assistants may show them.
         </p>
         <p>
           <strong>Seen by the person it’s about:</strong> when you like someone’s entry or comment, they can see that it was you.

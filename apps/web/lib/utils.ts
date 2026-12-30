@@ -24,17 +24,16 @@ export function formatCount(count: number): string {
 }
 
 /**
- * Date-only strings ("2026-12-24", how `listenedAt` is stored) are read as that calendar day;
- * `new Date()` would read them as UTC midnight, the day before in the Americas.
+ * "24 Dec 2026", or whatever parts are asked for. Date-only strings ("2026-12-24", how `listenedAt` is
+ * stored) are that calendar day everywhere; anything else is a moment, shown in `timeZone` (see useTimeZone).
  */
-export function parseDay(value: string | Date): Date {
+export function formatDay(
+  value: string | Date,
+  timeZone?: "UTC",
+  parts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" }
+): string {
   const dateOnly = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
-  return new Date(dateOnly ? `${value}T00:00:00` : value);
-}
-
-/** "24 Dec 2026" */
-export function formatDay(value: string | Date): string {
-  return parseDay(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(value).toLocaleDateString("en-GB", { ...parts, timeZone: dateOnly ? "UTC" : timeZone });
 }
 
 export function formatDurationMs(ms: number): string {

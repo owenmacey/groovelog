@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { getDb, artists } from "@groovelog/db";
 import { ArtistContent } from "./ArtistContent";
 
-const BASE_URL = process.env["NEXT_PUBLIC_APP_URL"] ?? "http://localhost:3000";
+import { SITE_URL as BASE_URL } from "@/lib/site";
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
   const row = await getDb().query.artists.findFirst({

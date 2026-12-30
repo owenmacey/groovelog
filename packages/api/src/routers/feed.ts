@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
-import { albumEntries, ratings, tracks } from "@groovelog/db";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { albumEntries, entryComments, ratings, tracks, users } from "@groovelog/db";
 import { router, publicProcedure } from "../trpc";
 import { publicUserColumns } from "../lib/public-user";
 
@@ -70,7 +70,8 @@ export const feedRouter = router({
       const wanted = page.flatMap((p) => p.ids.slice(0, GROUP_SHOWN));
       if (wanted.length === 0) return { items: [], nextCursor: undefined };
 
-      const [entries, trackRatings] = await Promise.all([
+      const commentLikes = sql<number>`(select count(*)::int from comment_likes cl where cl.comment_id = ${entryComments.id})`;
+      const [found, trackRatings, topComments] = await Promise.all([
         ctx.db.query.albumEntries.findMany({
           where: inArray(albumEntries.id, wanted),
           columns: { id: true, overallRating: true, reviewBody: true, publishedAt: true },
@@ -97,8 +98,32 @@ export const feedRouter = router({
             and(eq(ratings.targetType, "track"), inArray(ratings.albumEntryId, page.filter((p) => p.count === 1).flatMap((p) => p.ids)))
           )
           .orderBy(asc(tracks.discNumber), asc(tracks.trackNumber)),
+        // One comment to show on each post: the most liked, or the newest when it's a tie. Replies don't make sense alone.
+        ctx.db
+          .selectDistinctOn([entryComments.entryId], {
+            entryId: entryComments.entryId,
+            id: entryComments.id,
+            body: entryComments.body,
+            createdAt: entryComments.createdAt,
+            likeCount: commentLikes.as("likes"),
+            username: users.username,
+            displayName: users.displayName,
+          })
+          .from(entryComments)
+          .innerJoin(users, eq(users.id, entryComments.userId))
+          .where(
+            and(
+              inArray(entryComments.entryId, wanted),
+              isNull(entryComments.parentId),
+              isNull(entryComments.hiddenAt),
+              isNull(entryComments.deletedAt)
+            )
+          )
+          .orderBy(entryComments.entryId, desc(commentLikes), desc(entryComments.createdAt), desc(entryComments.id)),
       ]);
 
+      const topComment = new Map(topComments.map(({ entryId, ...comment }) => [entryId, comment]));
+      const entries = found.map((e) => ({ ...e, topComment: topComment.get(e.id) ?? null }));
       const byId = new Map(entries.map((e) => [e.id, e]));
       const items = page.map((post) => {
         const found = post.ids.flatMap((id) => byId.get(id) ?? []);
@@ -114,7 +139,7 @@ export const feedRouter = router({
           user: first.user,
           count: post.count,
           publishedAt: found.reduce<Date | null>((latest, e) => (e.publishedAt && (!latest || e.publishedAt > latest) ? e.publishedAt : latest), null),
-          entries: found.map(({ id, overallRating, album, isLiked, likeCount, commentCount }) => ({ id, overallRating, album, isLiked, likeCount, commentCount })),
+          entries: found.map(({ id, overallRating, album, isLiked, likeCount, commentCount, topComment }) => ({ id, overallRating, album, isLiked, likeCount, commentCount, topComment })),
         };
       });
 

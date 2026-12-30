@@ -9,7 +9,7 @@ import { UserAvatar } from "@/components/social/UserAvatar";
 import { getLandingData, type DiaryRow, type ReviewCard } from "@/lib/landing";
 
 
-const BASE_URL = process.env["NEXT_PUBLIC_APP_URL"] ?? "http://localhost:3000";
+import { SITE_URL as BASE_URL } from "@/lib/site";
 
 export const revalidate = 600;
 

@@ -5,9 +5,11 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@groovelog/api";
+import { Comments } from "@/components/entry/Comments";
 import { useLike } from "@/components/entry/useLike";
+import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
-import { AlbumLine, PostActions, PostCover, PostHeader } from "./PostParts";
+import { AlbumLine, CommentPreview, PostActions, PostCover, PostHeader } from "./PostParts";
 
 type Group = Extract<inferRouterOutputs<AppRouter>["feed"]["list"]["items"][number], { kind: "group" }>;
 
@@ -24,6 +26,8 @@ export function FeedGroup({ group }: { group: Group }) {
   const slidesRef = useRef<HTMLUListElement>(null);
   const thumbsRef = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const { data: me } = trpc.auth.me.useQuery();
   const current = entries[at] ?? entries[0]!;
   const like = useLike({ entryId: current.id, isLiked: current.isLiked, likeCount: current.likeCount });
 
@@ -52,7 +56,11 @@ export function FeedGroup({ group }: { group: Group }) {
           aria-label={`Albums ${user.displayName} logged`}
           onScroll={(e) => {
             const { scrollLeft, clientWidth } = e.currentTarget;
-            setAt(Math.min(entries.length - 1, Math.max(0, Math.round(scrollLeft / clientWidth))));
+            const next = Math.min(entries.length - 1, Math.max(0, Math.round(scrollLeft / clientWidth)));
+            if (next === at) return;
+            setAt(next);
+            // The open comments belong to the album that was showing.
+            setCommentsOpen(false);
           }}
           className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
@@ -103,10 +111,20 @@ export function FeedGroup({ group }: { group: Group }) {
         ))}
       </div>
 
-      <PostActions entryId={current.id} albumTitle={current.album.title} by={user.displayName} commentCount={current.commentCount} like={like} />
+      <PostActions
+        entryId={current.id}
+        albumTitle={current.album.title}
+        by={user.displayName}
+        commentCount={current.commentCount}
+        commentsOpen={commentsOpen}
+        onToggleComments={() => setCommentsOpen((open) => !open)}
+        like={like}
+      />
       <div aria-live="polite">
         <AlbumLine album={current.album} rating={current.overallRating} oneLine />
       </div>
+      {!commentsOpen && <CommentPreview comment={current.topComment} count={current.commentCount} onOpen={() => setCommentsOpen(true)} />}
+      {commentsOpen && <Comments entryId={current.id} by={me?.username === user.username ? null : user.displayName} inFeed />}
       {more > 0 && (
         <Link href={`/user/${user.username}`} className="mt-1 inline-block py-1.5 text-[15px] text-text-secondary underline-offset-4 hover:text-text-primary hover:underline">
           And {more} more in {user.displayName}’s log

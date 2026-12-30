@@ -1,0 +1,27 @@
+# Groovelog
+
+> Groovelog is a free website for logging albums. Members give each album an overall rating, can rate every track on it, write reviews, and follow other listeners.
+
+- Ratings go from 0.5 to 5 stars, in half stars.
+- The overall rating is the member's own verdict on the album. It is not an average of their track ratings. Where a track average is shown, it is labelled as one.
+- Album pages show the average of members' overall ratings, their reviews, and an average for each track that has been rated.
+- Profiles, published entries and album pages can be read without an account.
+- Album details and cover art come from Spotify.
+
+## Main pages
+
+- [Home](https://www.groovelog.live/): what Groovelog is
+- [Browse](https://www.groovelog.live/search): find albums, artists, songs and members
+- [Create an account](https://www.groovelog.live/register): free, needs an email address and a username
+- [Sitemap](https://www.groovelog.live/sitemap.xml): members with a public log, albums they have logged, and their entries
+
+## Page addresses
+
+- `/album/{spotify album id}`: an album's ratings, reviews and tracklist
+- `/entry/{id}`: one member's rating, track ratings and review of an album
+- `/user/{username}`: a member's profile and their log
+
+## About
+
+- [Terms of Service](https://www.groovelog.live/terms)
+- [Privacy Policy](https://www.groovelog.live/privacy)

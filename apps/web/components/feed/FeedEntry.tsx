@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@groovelog/api";
+import { Comments } from "@/components/entry/Comments";
 import { favouriteScore } from "@/components/entry/TrackBars";
 import { useLike } from "@/components/entry/useLike";
-import { cn, formatCount } from "@/lib/utils";
-import { AlbumLine, PostActions, PostCover, PostHeader } from "./PostParts";
+import { trpc } from "@/lib/trpc";
+import { cn } from "@/lib/utils";
+import { AlbumLine, CommentPreview, PostActions, PostCover, PostHeader } from "./PostParts";
 
 type Post = inferRouterOutputs<AppRouter>["feed"]["list"]["items"][number];
 type Entry = Extract<Post, { kind: "entry" }>["entry"];
@@ -19,6 +20,8 @@ type Entry = Extract<Post, { kind: "entry" }>["entry"];
 export function FeedEntry({ entry }: { entry: Entry }) {
   const { id, user, album, overallRating, reviewBody, publishedAt, commentCount, tracks, favouriteTrack } = entry;
   const like = useLike({ entryId: id, isLiked: entry.isLiked, likeCount: entry.likeCount });
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const { data: me } = trpc.auth.me.useQuery();
   const review = reviewBody?.trim();
   // Their own pick if they made one, or else whatever they rated highest.
   const topScore = tracks.length >= 3 ? favouriteScore(tracks) : null;
@@ -32,7 +35,15 @@ export function FeedEntry({ entry }: { entry: Entry }) {
       <div className="-mx-4 mt-3 sm:mx-0">
         <PostCover entryId={id} label={`${user.displayName}’s entry for ${album.title}`} coverUrl={album.coverUrl} like={like} />
       </div>
-      <PostActions entryId={id} albumTitle={album.title} by={user.displayName} commentCount={commentCount} like={like} />
+      <PostActions
+        entryId={id}
+        albumTitle={album.title}
+        by={user.displayName}
+        commentCount={commentCount}
+        commentsOpen={commentsOpen}
+        onToggleComments={() => setCommentsOpen((open) => !open)}
+        like={like}
+      />
       <AlbumLine album={album} rating={overallRating} />
 
       {review && <Review text={review} by={user.displayName} />}
@@ -42,11 +53,8 @@ export function FeedEntry({ entry }: { entry: Entry }) {
           <span className="text-text-primary">{best.join(", ")}</span>
         </p>
       )}
-      {commentCount > 0 && (
-        <Link href={`/entry/${id}#comments`} className="mt-1 inline-block py-1.5 text-[15px] text-text-secondary underline-offset-4 hover:text-text-primary hover:underline">
-          {commentCount === 1 ? "Read the comment" : `Read all ${formatCount(commentCount)} comments`}
-        </Link>
-      )}
+      {!commentsOpen && <CommentPreview comment={entry.topComment} count={commentCount} onOpen={() => setCommentsOpen(true)} />}
+      {commentsOpen && <Comments entryId={id} by={me?.username === user.username ? null : user.displayName} inFeed />}
     </article>
   );
 }

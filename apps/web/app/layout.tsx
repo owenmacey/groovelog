@@ -4,7 +4,7 @@ import { Providers } from "@/components/layout/Providers";
 import { Toaster } from "sonner";
 import { fontVariables } from "@/lib/fonts";
 
-const BASE_URL = process.env["NEXT_PUBLIC_APP_URL"] ?? "http://localhost:3000";
+import { SITE_URL as BASE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   metadataBase: new URL(BASE_URL),

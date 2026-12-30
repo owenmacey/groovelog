@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm";
 import { getDb, albumEntries } from "@groovelog/db";
 import { EntryContent } from "./EntryContent";
 
-const BASE_URL = process.env["NEXT_PUBLIC_APP_URL"] ?? "http://localhost:3000";
+import { serverData, settle } from "@/lib/server-trpc";
+import { SITE_URL as BASE_URL } from "@/lib/site";
 
 export async function generateMetadata({
   params,
@@ -49,6 +50,12 @@ export async function generateMetadata({
   };
 }
 
-export default function EntryPage({ params }: { params: { id: string } }) {
-  return <EntryContent entryId={params.id} />;
+export default async function EntryPage({ params }: { params: { id: string } }) {
+  const { trpc, HydrateClient } = await serverData();
+  await settle(trpc.entry.getEntry.prefetch({ entryId: params.id }), trpc.comment.list.prefetchInfinite({ entryId: params.id }));
+  return (
+    <HydrateClient>
+      <EntryContent entryId={params.id} />
+    </HydrateClient>
+  );
 }

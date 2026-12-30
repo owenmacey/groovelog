@@ -25,18 +25,62 @@ type ThreadData = inferRouterOutputs<AppRouter>["comment"]["list"]["items"][numb
 type AnyComment = ThreadData["replies"][number];
 type CommentData = Extract<AnyComment, { state: "shown" }>;
 
+type TopComment = NonNullable<Extract<inferRouterOutputs<AppRouter>["feed"]["list"]["items"][number], { kind: "entry" }>["entry"]["topComment"]>;
+
+/**
+ * The comment a feed post shows, chosen the way `feed.list` does: most liked, then newest.
+ * `before` stays in the running if it's further back than what's loaded.
+ */
+function pickTop(threads: ThreadData[], before: TopComment | null, hasMore: boolean): TopComment | null {
+  const shown = threads.flatMap((c) =>
+    c.state === "shown" && !c.underReview
+      ? [{ id: c.id, body: c.body, createdAt: c.createdAt, likeCount: c.likeCount, username: c.user.username, displayName: c.user.displayName }]
+      : []
+  );
+  if (before && !threads.some((c) => c.id === before.id) && hasMore) shown.push(before);
+  return shown.sort((a, b) => b.likeCount - a.likeCount || b.createdAt.getTime() - a.createdAt.getTime())[0] ?? null;
+}
+
 /** Marks everything that shows a comment count as out of date. */
 function useRefreshComments(entryId: string) {
   const utils = trpc.useUtils();
   return async () => {
-    void utils.feed.list.invalidate(undefined, { refetchType: "none" });
     void utils.entry.listAlbumEntries.invalidate(undefined, { refetchType: "none" });
     await utils.comment.list.invalidate({ entryId });
+    // The feed may be on screen, with its own count beside the comment button.
+    const pages = utils.comment.list.getInfiniteData({ entryId })?.pages;
+    const commentCount = pages?.[0]?.count;
+    if (pages && commentCount !== undefined) {
+      const threads = pages.flatMap((p) => p.items);
+      const update = <T extends { commentCount: number; topComment: TopComment | null }>(e: T): T => ({
+        ...e,
+        commentCount,
+        topComment: pickTop(threads, e.topComment, pages.at(-1)?.nextCursor !== undefined),
+      });
+      for (const scope of ["following", "everyone"] as const) {
+        utils.feed.list.setInfiniteData({ scope }, (old) =>
+          old && {
+            ...old,
+            pages: old.pages.map((page) => ({
+              ...page,
+              items: page.items.map((post) => {
+                if (post.kind === "group") return { ...post, entries: post.entries.map((e) => (e.id === entryId ? update(e) : e)) };
+                return post.id === entryId ? { ...post, entry: update(post.entry) } : post;
+              }),
+            })),
+          }
+        );
+      }
+    }
+    void utils.feed.list.invalidate(undefined, { refetchType: "none" });
   };
 }
 
-/** The conversation under an entry. `by` is whose entry it is, or null when it's your own. */
-export function Comments({ entryId, by }: { entryId: string; by: string | null }) {
+/**
+ * The conversation under an entry. `by` is whose entry it is, or null when it's your own.
+ * `inFeed` is for opening it under a post: no big heading, and it comes into view by itself.
+ */
+export function Comments({ entryId, by, inFeed = false }: { entryId: string; by: string | null; inFeed?: boolean }) {
   const { data: me, isLoading: meLoading } = trpc.auth.me.useQuery();
   const query = trpc.comment.list.useInfiniteQuery({ entryId }, { getNextPageParam: (page) => page.nextCursor });
   // The first page holds the newest, so later pages go on top.
@@ -49,15 +93,19 @@ export function Comments({ entryId, by }: { entryId: string; by: string | null }
   const sectionRef = useRef<HTMLElement>(null);
   const loaded = !query.isLoading;
   useEffect(() => {
+    if (inFeed) {
+      if (loaded) sectionRef.current?.scrollIntoView({ block: "nearest" });
+      return;
+    }
     const { hash } = window.location;
     if (!loaded || !/^#comment(s$|-)/.test(hash)) return;
     // One from further back isn't on the page yet, so start at the top of the comments.
     (document.getElementById(hash.slice(1)) ?? sectionRef.current)?.scrollIntoView();
-  }, [loaded]);
+  }, [loaded, inFeed]);
 
   return (
-    <section ref={sectionRef} id="comments" className="mt-12 max-w-[42rem] scroll-mt-20">
-      <h2 className="font-display text-xl font-bold tracking-[-0.01em]">
+    <section ref={sectionRef} id={inFeed ? undefined : "comments"} aria-label="Comments" className={inFeed ? "mt-3 scroll-mb-4 scroll-mt-20 border-t border-border-default pt-1" : "mt-12 max-w-[42rem] scroll-mt-20"}>
+      <h2 className={inFeed ? "sr-only" : "font-display text-xl font-bold tracking-[-0.01em]"}>
         Comments{" "}{count > 0 && <span className="ml-1 font-normal text-text-secondary">{count}</span>}
       </h2>
 
@@ -234,7 +282,8 @@ function ShownComment({
           </Link>
           {user.isDayOne && <DayOneBadge />}
           <span className="ml-1 shrink-0">
-            <time dateTime={comment.createdAt.toISOString()}>
+            {/* The wording can tick over between the server drawing it and the browser. */}
+            <time dateTime={comment.createdAt.toISOString()} suppressHydrationWarning>
               {formatDistanceToNow(comment.createdAt, { addSuffix: true }).replace(/^about /, "")}
             </time>
             {comment.editedAt && ", edited"}

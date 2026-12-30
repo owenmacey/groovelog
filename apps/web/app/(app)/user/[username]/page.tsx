@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm";
 import { getDb, users } from "@groovelog/db";
 import { UserContent } from "./UserContent";
 
-const BASE_URL = process.env["NEXT_PUBLIC_APP_URL"] ?? "http://localhost:3000";
+import { serverData, settle } from "@/lib/server-trpc";
+import { SITE_URL as BASE_URL } from "@/lib/site";
 
 export async function generateMetadata({
   params,
@@ -44,10 +45,21 @@ export async function generateMetadata({
   };
 }
 
-export default function UserPage({
+export default async function UserPage({
   params,
 }: {
   params: { username: string };
 }) {
-  return <UserContent username={params.username} />;
+  const { username } = params;
+  const { trpc, HydrateClient } = await serverData();
+  await settle(
+    trpc.user.getProfile.prefetch({ username }),
+    trpc.entry.getTopRated.prefetch({ username }),
+    trpc.entry.listUserEntries.prefetchInfinite({ username, limit: 20 })
+  );
+  return (
+    <HydrateClient>
+      <UserContent username={username} />
+    </HydrateClient>
+  );
 }

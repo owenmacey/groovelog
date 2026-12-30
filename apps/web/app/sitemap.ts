@@ -1,42 +1,38 @@
 import type { MetadataRoute } from "next";
-import { getDb, users, albums, albumEntries } from "@groovelog/db";
-import { eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
+import { getDb, albumEntries, albums, users } from "@groovelog/db";
+import { SITE_URL } from "@/lib/site";
 
-const BASE_URL = process.env["NEXT_PUBLIC_APP_URL"] ?? "http://localhost:3000";
+/** Rebuilt at most once an hour. Without this it only changed when the site was deployed. */
+export const revalidate = 3600;
 
+/** Every page worth finding: published entries, the albums they're about, and the members who wrote them. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const db = getDb();
+  // A sitemap can list 50,000 pages, and each entry can add three.
+  const entries = await getDb()
+    .select({ id: albumEntries.id, updatedAt: albumEntries.updatedAt, album: albums.spotifyId, username: users.username })
+    .from(albumEntries)
+    .innerJoin(albums, eq(albums.id, albumEntries.albumId))
+    .innerJoin(users, eq(users.id, albumEntries.userId))
+    .where(and(eq(albumEntries.status, "published"), isNull(users.bannedAt)))
+    .orderBy(desc(albumEntries.updatedAt))
+    .limit(15_000);
 
-  const [allUsers, publishedAlbumIds, allAlbums] = await Promise.all([
-    db.query.users.findMany({ columns: { username: true, updatedAt: true } }),
-    db.selectDistinct({ albumId: albumEntries.albumId })
-      .from(albumEntries)
-      .where(eq(albumEntries.status, "published")),
-    db.query.albums.findMany({ columns: { id: true, spotifyId: true, updatedAt: true } }),
-  ]);
+  // Newest first, so the first time a member or album comes up is its latest change.
+  const albumPages = new Map<string, Date>();
+  const profiles = new Map<string, Date>();
+  for (const e of entries) {
+    if (!albumPages.has(e.album)) albumPages.set(e.album, e.updatedAt);
+    if (!profiles.has(e.username)) profiles.set(e.username, e.updatedAt);
+  }
+  const page = (path: string, lastModified?: Date) => ({ url: `${SITE_URL}${path}`, lastModified });
 
-  const publishedSet = new Set(publishedAlbumIds.map((r) => r.albumId));
-  const albumsWithEntries = allAlbums.filter((a) => publishedSet.has(a.id));
-
-  const staticRoutes: MetadataRoute.Sitemap = [
-    { url: `${BASE_URL}/`, changeFrequency: "daily", priority: 1 },
-    { url: `${BASE_URL}/login`, changeFrequency: "yearly", priority: 0.3 },
-    { url: `${BASE_URL}/register`, changeFrequency: "yearly", priority: 0.5 },
+  return [
+    page("/"),
+    page("/search"),
+    page("/register"),
+    ...Array.from(profiles).map(([username, at]) => page(`/user/${username}`, at)),
+    ...Array.from(albumPages).map(([id, at]) => page(`/album/${id}`, at)),
+    ...entries.map((e) => page(`/entry/${e.id}`, e.updatedAt)),
   ];
-
-  const userRoutes: MetadataRoute.Sitemap = allUsers.map((user) => ({
-    url: `${BASE_URL}/user/${user.username}`,
-    lastModified: user.updatedAt,
-    changeFrequency: "weekly",
-    priority: 0.7,
-  }));
-
-  const albumRoutes: MetadataRoute.Sitemap = albumsWithEntries.map((album) => ({
-    url: `${BASE_URL}/album/${album.spotifyId}`,
-    lastModified: album.updatedAt,
-    changeFrequency: "weekly",
-    priority: 0.6,
-  }));
-
-  return [...staticRoutes, ...userRoutes, ...albumRoutes];
 }

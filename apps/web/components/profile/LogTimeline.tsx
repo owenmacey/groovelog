@@ -1,23 +1,27 @@
+"use client";
+
 import Link from "next/link";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@groovelog/api";
 import { TrackBars, hasShape } from "@/components/entry/TrackBars";
 import { average } from "@/components/landing/EntrySheet";
 import { HalfStarRating } from "@/components/rating/HalfStarRating";
-import { formatRating, parseDay } from "@/lib/utils";
+import { useTimeZone } from "@/lib/use-time-zone";
+import { formatDay, formatRating } from "@/lib/utils";
 
 type LogEntry = inferRouterOutputs<AppRouter>["entry"]["listUserEntries"]["items"][number];
 
 /** The day they listened, or the day they logged it when they didn't say. */
-function dayOf(entry: LogEntry): Date {
-  return parseDay(entry.listenedAt ?? entry.publishedAt ?? new Date());
+function dayOf(entry: LogEntry): string | Date {
+  return entry.listenedAt ?? entry.publishedAt ?? new Date();
 }
 
 /** A member's log, grouped by month, newest first. */
 export function LogTimeline({ entries }: { entries: LogEntry[] }) {
+  const timeZone = useTimeZone();
   const months: { label: string; entries: LogEntry[] }[] = [];
   for (const entry of entries) {
-    const label = dayOf(entry).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+    const label = formatDay(dayOf(entry), timeZone, { month: "long", year: "numeric" });
     const last = months.at(-1);
     if (last?.label === label) last.entries.push(entry);
     else months.push({ label, entries: [entry] });
@@ -40,14 +44,15 @@ export function LogTimeline({ entries }: { entries: LogEntry[] }) {
 }
 
 function LogRow({ entry }: { entry: LogEntry }) {
+  const timeZone = useTimeZone();
   const day = dayOf(entry);
   const trackAvg = average(entry.tracks.flatMap((t) => (t.rating === null ? [] : [t.rating])));
 
   return (
     <li className="group relative grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-4 py-5 sm:grid-cols-[2rem_5.5rem_minmax(0,1fr)_10rem] sm:gap-x-6 sm:py-6">
       <p className="hidden pt-0.5 text-[15px] text-text-secondary sm:block">
-        <span className="sr-only">{day.toLocaleDateString("en-GB", { month: "long" })} </span>
-        {day.getDate()}
+        <span className="sr-only">{formatDay(day, timeZone, { month: "long" })} </span>
+        {formatDay(day, timeZone, { day: "numeric" })}
       </p>
       <div className="aspect-square self-start bg-bg-elevated">
         {entry.album.coverUrl && (
@@ -64,7 +69,7 @@ function LogRow({ entry }: { entry: LogEntry }) {
         </h4>
         <p className="text-sm text-text-secondary">
           {entry.album.artist.name}
-          <span className="sm:hidden">, {day.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
+          <span className="sm:hidden">, {formatDay(day, timeZone, { day: "numeric", month: "short" })}</span>
         </p>
         <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-sm">
           {entry.overallRating !== null && (

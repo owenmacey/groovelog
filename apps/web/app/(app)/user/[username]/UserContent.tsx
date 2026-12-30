@@ -14,10 +14,12 @@ import { UserAvatar } from "@/components/social/UserAvatar";
 import { UserListModal } from "@/components/social/UserListModal";
 import { Button } from "@/components/ui/Button";
 import { trpc } from "@/lib/trpc";
-import { formatCount, formatRating } from "@/lib/utils";
+import { useTimeZone } from "@/lib/use-time-zone";
+import { formatCount, formatDay, formatRating } from "@/lib/utils";
 import { LogSkeleton, ProfileSkeleton } from "./ProfileSkeleton";
 
 export function UserContent({ username }: { username: string }) {
+  const timeZone = useTimeZone();
   const { data: me } = trpc.auth.me.useQuery();
   const [modal, setModal] = useState<"followers" | "following" | null>(null);
 
@@ -54,7 +56,7 @@ export function UserContent({ username }: { username: string }) {
 
   const { user, stats, isFollowing, isOwnProfile } = data;
   const entries = log.data?.pages.flatMap((p) => p.items) ?? [];
-  const joined = new Date(user.createdAt).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  const joined = formatDay(user.createdAt, timeZone, { month: "long", year: "numeric" });
   const linkish = "underline-offset-4 hover:text-text-primary hover:underline";
   const figure = "font-semibold text-text-primary";
 

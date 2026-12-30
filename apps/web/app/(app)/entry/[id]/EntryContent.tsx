@@ -7,6 +7,7 @@ import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { SpotifyLink } from "@/components/catalog/SpotifyLink";
 import { PageShell } from "@/components/layout/PageShell";
+import { Comments } from "@/components/entry/Comments";
 import { LikeButton } from "@/components/entry/LikeButton";
 import { UserAvatar } from "@/components/social/UserAvatar";
 import { DayOneBadge } from "@/components/social/DayOneBadge";
@@ -14,8 +15,8 @@ import { ScoreBlock, average } from "@/components/landing/EntrySheet";
 import { Button } from "@/components/ui/Button";
 import { ShareCardButton } from "@/components/share/ShareCardDialog";
 import { trpc } from "@/lib/trpc";
+import { useTimeZone } from "@/lib/use-time-zone";
 import { formatDay } from "@/lib/utils";
-import { Comments } from "./Comments";
 import { EntrySkeleton } from "./EntrySkeleton";
 import { EntryTracklist } from "./EntryTracklist";
 import { TrackGraph } from "./TrackGraph";
@@ -24,6 +25,7 @@ import { TrackGraph } from "./TrackGraph";
 
 export function EntryContent({ entryId }: { entryId: string }) {
   const router = useRouter();
+  const timeZone = useTimeZone();
   const { data: me } = trpc.auth.me.useQuery();
 
   const { data: entry, isLoading, error } = trpc.entry.getEntry.useQuery({ entryId });
@@ -68,7 +70,7 @@ export function EntryContent({ entryId }: { entryId: string }) {
   const releaseYear = album.releaseDate?.slice(0, 4) ?? null;
   const rated = entry.tracks.flatMap((t) => (t.rating === null ? [] : [t.rating]));
   const listenedOn = entry.listenedAt ? formatDay(entry.listenedAt) : null;
-  const loggedOn = isPublished && entry.publishedAt ? formatDay(entry.publishedAt) : null;
+  const loggedOn = isPublished && entry.publishedAt ? formatDay(entry.publishedAt, timeZone) : null;
   const dates = [
     listenedOn && `Listened ${listenedOn}`,
     loggedOn && loggedOn !== listenedOn && `Logged ${loggedOn}`,

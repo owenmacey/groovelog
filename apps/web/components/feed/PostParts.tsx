@@ -93,8 +93,24 @@ export function PostCover({ entryId, label, coverUrl, like }: { entryId: string;
 const ICON_BUTTON =
   "inline-flex h-12 min-w-12 items-center justify-center gap-1.5 rounded-sm px-2.5 text-[15px] font-semibold text-text-primary transition-colors hover:text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-gold";
 
-/** Like, comment and share, for one entry. */
-export function PostActions({ entryId, albumTitle, by, commentCount, like }: { entryId: string; albumTitle: string; by: string; commentCount: number; like: Like }) {
+/** Like, comment and share, for one entry. The comment button opens the comments under the post. */
+export function PostActions({
+  entryId,
+  albumTitle,
+  by,
+  commentCount,
+  commentsOpen,
+  onToggleComments,
+  like,
+}: {
+  entryId: string;
+  albumTitle: string;
+  by: string;
+  commentCount: number;
+  commentsOpen: boolean;
+  onToggleComments: () => void;
+  like: Like;
+}) {
   const whose = `${by}’s entry for ${albumTitle}`;
   return (
     <div className="-ml-2.5 mt-1 flex items-center">
@@ -109,14 +125,55 @@ export function PostActions({ entryId, albumTitle, by, commentCount, like }: { e
         <Heart className="h-6 w-6" fill={like.liked ? "currentColor" : "none"} aria-hidden />
         {like.count > 0 && <span className="tabular-nums">{formatCount(like.count)}</span>}
       </button>
-      <Link href={`/entry/${entryId}#comments`} aria-label={`Comment on ${whose}. ${commentCount} ${commentCount === 1 ? "comment" : "comments"}`} className={ICON_BUTTON}>
-        <MessageCircle className="h-6 w-6" aria-hidden />
+      <button
+        type="button"
+        aria-expanded={commentsOpen}
+        aria-label={`Comment on ${whose}. ${commentCount} ${commentCount === 1 ? "comment" : "comments"}`}
+        onClick={onToggleComments}
+        className={ICON_BUTTON}
+      >
+        <MessageCircle className="h-6 w-6" fill={commentsOpen ? "currentColor" : "none"} aria-hidden />
         {commentCount > 0 && <span className="tabular-nums">{formatCount(commentCount)}</span>}
-      </Link>
+      </button>
       <ShareCardButton entryId={entryId} albumTitle={albumTitle} className={ICON_BUTTON}>
         <Send className="h-[22px] w-[22px]" aria-hidden />
         <span className="sr-only">Share {whose}</span>
       </ShareCardButton>
+    </div>
+  );
+}
+
+/** One comment on the post, with a way to the rest. The name goes to that person, anything else opens the comments. */
+export function CommentPreview({
+  comment,
+  count,
+  onOpen,
+}: {
+  comment: { body: string; username: string; displayName: string } | null;
+  count: number;
+  onOpen: () => void;
+}) {
+  if (count === 0) return null;
+  const all = count === 1 ? "Read the comment" : `Read all ${formatCount(count)} comments`;
+  return (
+    <div className="mt-1.5 text-[15px]">
+      {comment && (
+        <div className="relative py-2.5">
+          {/* Covers the whole comment, under the name's own link. */}
+          <button type="button" aria-label={all} onClick={onOpen} className="absolute inset-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-gold" />
+          <p className="pointer-events-none relative line-clamp-2 break-words leading-relaxed text-text-primary">
+            <Link href={`/user/${comment.username}`} className="pointer-events-auto font-semibold underline-offset-4 hover:underline">
+              {comment.displayName}
+            </Link>{" "}
+            {comment.body}
+          </p>
+        </div>
+      )}
+      {(count > 1 || !comment) && (
+        <button type="button" onClick={onOpen} className="block py-1.5 text-text-secondary underline-offset-4 hover:text-text-primary hover:underline">
+          {all}
+        </button>
+      )}
     </div>
   );
 }

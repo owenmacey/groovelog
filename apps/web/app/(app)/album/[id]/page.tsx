@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm";
 import { getDb, albums } from "@groovelog/db";
 import { AlbumContent } from "./AlbumContent";
 
-const BASE_URL = process.env["NEXT_PUBLIC_APP_URL"] ?? "http://localhost:3000";
+import { serverData, settle } from "@/lib/server-trpc";
+import { SITE_URL as BASE_URL } from "@/lib/site";
 
 export async function generateMetadata({
   params,
@@ -44,17 +45,21 @@ export async function generateMetadata({
   };
 }
 
-export default function AlbumPage({
+export default async function AlbumPage({
   params,
   searchParams,
 }: {
   params: { id: string };
   searchParams: { log?: string };
 }) {
+  const { trpc, HydrateClient } = await serverData();
+  await settle(
+    trpc.catalog.getAlbum.prefetch({ spotifyId: params.id }),
+    trpc.entry.listAlbumEntries.prefetchInfinite({ albumSpotifyId: params.id })
+  );
   return (
-    <AlbumContent
-      spotifyId={params.id}
-      autoLog={searchParams.log === "1"}
-    />
+    <HydrateClient>
+      <AlbumContent spotifyId={params.id} autoLog={searchParams.log === "1"} />
+    </HydrateClient>
   );
 }

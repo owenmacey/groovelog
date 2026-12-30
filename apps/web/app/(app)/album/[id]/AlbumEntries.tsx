@@ -6,10 +6,12 @@ import { UserAvatar } from "@/components/social/UserAvatar";
 import { HalfStarRating } from "@/components/rating/HalfStarRating";
 import { Button } from "@/components/ui/Button";
 import { trpc } from "@/lib/trpc";
+import { useTimeZone } from "@/lib/use-time-zone";
 import { formatDay, formatRating } from "@/lib/utils";
 
 /** Members' published entries for this album. Reviews come first; the rest are just a rating. */
 export function AlbumEntries({ spotifyId }: { spotifyId: string }) {
+  const timeZone = useTimeZone();
   const query = trpc.entry.listAlbumEntries.useInfiniteQuery(
     { albumSpotifyId: spotifyId },
     { getNextPageParam: (page) => page.nextCursor }
@@ -49,7 +51,7 @@ export function AlbumEntries({ spotifyId }: { spotifyId: string }) {
                       </Link>
                       {user.isDayOne && <DayOneBadge />}
                     </p>
-                    {day && <p className="text-sm text-text-secondary">{formatDay(day)}</p>}
+                    {day && <p className="text-sm text-text-secondary">{formatDay(day, timeZone)}</p>}
                   </div>
                   {overallRating !== null && (
                     <div className="flex shrink-0 items-center gap-2 pt-0.5 text-[15px] font-semibold text-text-primary">
