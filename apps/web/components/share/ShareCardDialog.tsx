@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, Download, Link2, Share2, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -173,7 +174,8 @@ export function ShareCardButton({
           </>
         )}
       </button>
-      {open && <ShareCardDialog entryId={entryId} albumTitle={albumTitle} onClose={() => setOpen(false)} />}
+      {/* On the body: the button can sit in a sticky column, which would trap it under the rest of the page. */}
+      {open && createPortal(<ShareCardDialog entryId={entryId} albumTitle={albumTitle} onClose={() => setOpen(false)} />, document.body)}
     </>
   );
 }

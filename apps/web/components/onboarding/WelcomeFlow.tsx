@@ -147,7 +147,7 @@ export function WelcomeFlow({
       <header className="sticky top-0 z-40 bg-bg-base">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5 sm:px-8">
           <Link
-            href="/"
+            href="/feed"
             className="flex items-center gap-2.5 rounded-sm opacity-90 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-gold"
           >
             <Image src="/logo.png" alt="" width={32} height={32} unoptimized priority />

@@ -22,7 +22,7 @@ pnpm 9 monorepo with Turborepo. Node 20+.
 | `.claude/skills/impeccable/` (untracked) | The Impeccable design skill used for the redesign. |
 
 ### Web app routes (`apps/web/app`)
-- `/`: landing page (`page.tsx`, data from `lib/landing.ts`).
+- `/`: landing page (`page.tsx`, data from `lib/landing.ts`). For logged-out visitors only: `middleware.ts` sends members to `/feed`, and the logo goes there too.
 - `(auth)/login`, `(auth)/register`: auth pages with a shared split layout (cover wall + form).
 - `(app)/feed`, `following`, `drafts`, `settings`, `activity`: members only (see middleware). `(app)/reports` is the owner's only.
 - `(app)/search` is the **Browse** page: a wall of covers until something is typed.
@@ -93,7 +93,7 @@ The full rules are in `PRODUCT.md` (what we say) and `DESIGN.md` (how it looks).
 
 ## Redesign plan and status
 
-**All five phases, and comments, reports, bans and the Activity page, are finished and live** (2026-12-25). Start new work on a new branch off an up-to-date `main`. Pushing to `main` deploys to production, so always ask first.
+**All five phases, comments, reports, bans, Activity, favourite songs, top five tracks and forgot password are finished and live** (2026-12-26). Start new work on a new branch off an up-to-date `main`. Pushing to `main` deploys to production, so always ask first.
 
 ### Phase 1: landing page and public pages (DONE)
 Commits `80a802c` and `166aab9`.
@@ -167,7 +167,7 @@ The first-run flow from `PRODUCT.md`: **create account → music preferences →
 ### Phase 5: settings, auth polish and the design system (DONE, live)
 - **Settings** (`app/(app)/settings`) is the one place to edit a profile; "Edit profile" links to it.
 - **Deleting an account** (`auth.deleteAccount`, `lib/delete-account.ts`): asks for the password, five tries per 15 minutes, open to banned members, refused for `is_admin`. Foreign keys cascade from `users`; the code covers the rest (photo file, names in others' `followed` feed events, empty comment placeholders). **A new table holding member data needs a cascading `user_id`, or a line there.**
-- **Forgot password** (`lib/password-reset.ts`, `lib/email.ts`, `/forgot-password`, `/reset-password`): our own, not Better Auth's. Links are stored hashed in `verifications`, last an hour, work once, and using one logs the member out everywhere. Email goes through Resend (`RESEND_API_KEY`; sends from mail.groovelog.live, whose DNS records are at Namecheap). Without the key, local dev prints the email in the terminal and production says it didn't send.
+- **Forgot password** (`lib/password-reset.ts`, `lib/email.ts`, `/forgot-password`, `/reset-password`): our own, not Better Auth's. Links are stored hashed in `verifications`, last an hour, work once, and using one logs the member out everywhere. Email goes through Resend (`RESEND_API_KEY`; sends from mail.groovelog.live, whose DNS records are at Namecheap). Without the key, local dev prints the email in the terminal and production says it didn't send. The owner reset their own password on the live site with it. The domain's Mail Settings at Namecheap must stay on "Custom MX" (the `send.mail` record); Namecheap's email forwarding is off, and nobody used it.
 - **Profile photos** must be our own uploads (`isUploadedAvatar`). The old file is deleted when a photo is changed or removed. No Blob token locally, so test photos on the live site.
 - `/login?expired=1` is reachable with a session cookie, for cookies whose session no longer exists.
 
@@ -176,10 +176,12 @@ The first-run flow from `PRODUCT.md`: **create account → music preferences →
 
 ---
 
+### Decided against
+- **Private or followers-only posts** (29 Dec 2026): built, then the owner changed their mind before it went live. Don't add them without asking.
+
 ## Known issues and loose ends
-- **Owner to-dos on Vercel (not confirmed done):** add `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` (Sensitive) from `.env.local`, or production sign-up is refused; check `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL` are `https://www.groovelog.live`; after a deploy, test an avatar upload, then revoke the old `BLOB_READ_WRITE_TOKEN` (Blob now uses OIDC) and test again. The owner should also review the Terms and Privacy pages.
+- **Vercel settings:** both Turnstile keys and `RESEND_API_KEY` are set for Production, and `BLOB_READ_WRITE_TOKEN` is no longer there (Blob uses OIDC). Not confirmed: an avatar upload on the live site since then, and the owner's review of the Terms and Privacy pages.
 - The share card and invite flow haven't been checked on the live site yet.
 - Vercel build logs warn that `BLOB_STORE_ID`, `BLOB_WEBHOOK_PUBLIC_KEY`, `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` aren't in `turbo.json` `globalEnv`. Harmless at runtime; add them to silence it.
-- **Logged-in visitors on `/` still see "Start your log" and "Log in".** The page is statically regenerated (`revalidate = 600`), so the fix is a small client component that reads `trpc.auth.me` and swaps in something like "Go to your feed". The owner was offered this but hasn't decided.
 - The landing page's real-entry, log and reviews sections have only been seen with an empty local database. Check them against production data on a Vercel preview of the branch.
 - Git shows LF/CRLF warnings on some files. Harmless.

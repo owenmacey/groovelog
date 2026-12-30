@@ -36,7 +36,7 @@ export function Navbar() {
         <div className="flex h-14 items-center justify-between gap-4">
           {/* Logo */}
           <Link
-            href="/"
+            href={user ? "/feed" : "/"}
             onClick={closeMenu}
             className="shrink-0 flex items-center gap-2.5 opacity-90 hover:opacity-100 transition-opacity"
           >
