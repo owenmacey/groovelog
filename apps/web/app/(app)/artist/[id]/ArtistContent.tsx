@@ -2,6 +2,7 @@
 
 import { AlbumCard } from "@/components/catalog/AlbumCard";
 import { BackButton } from "@/components/layout/BackButton";
+import { SpotifyLink } from "@/components/catalog/SpotifyLink";
 import { PageShell } from "@/components/layout/PageShell";
 import { Button } from "@/components/ui/Button";
 import { trpc } from "@/lib/trpc";
@@ -51,6 +52,7 @@ export function ArtistContent({ spotifyId }: { spotifyId: string }) {
             <p className="mt-3 text-text-secondary first-letter:uppercase md:text-lg">{artist.genres.slice(0, 3).join(", ")}</p>
           )}
           {!!followerCount && <p className="mt-1 text-sm text-text-secondary">{formatCount(followerCount)} followers on Spotify</p>}
+          <SpotifyLink type="artist" id={spotifyId} name={artist.name} className="mt-2" />
         </div>
       </header>
 

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { MemberScore } from "@/components/catalog/MemberScore";
 import { BackButton } from "@/components/layout/BackButton";
+import { SpotifyLink } from "@/components/catalog/SpotifyLink";
 import { PageShell } from "@/components/layout/PageShell";
 import { HalfStarRating } from "@/components/rating/HalfStarRating";
 import { trpc } from "@/lib/trpc";
@@ -112,6 +113,7 @@ export function TrackContent({ spotifyId }: { spotifyId: string }) {
             </Link>
             {year && <> ({year})</>}
           </p>
+          <SpotifyLink type="track" id={track.spotifyId} name={track.title} className="mt-2" />
         </header>
 
         <div className="col-span-2 mt-7 min-w-0 md:col-span-1 md:col-start-2">

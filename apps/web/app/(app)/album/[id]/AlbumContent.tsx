@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { BackButton } from "@/components/layout/BackButton";
 import { MemberScore } from "@/components/catalog/MemberScore";
+import { SpotifyLink } from "@/components/catalog/SpotifyLink";
 import { PageShell } from "@/components/layout/PageShell";
 import { RatingSpread } from "@/components/profile/RatingSpread";
 import { HalfStarRating } from "@/components/rating/HalfStarRating";
@@ -170,6 +171,7 @@ export function AlbumContent({ spotifyId, autoLog = false }: { spotifyId: string
             {year && <>, {year}</>}
             {album.albumType !== "album" && <span className="capitalize">, {album.albumType}</span>}
           </p>
+          <SpotifyLink type="album" id={spotifyId} name={album.title} className="mt-2" />
         </header>
 
         <div className="col-span-2 min-w-0 md:col-span-1 md:col-start-2">

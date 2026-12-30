@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { SpotifyLink } from "@/components/catalog/SpotifyLink";
 import { PageShell } from "@/components/layout/PageShell";
 import { LikeButton } from "@/components/entry/LikeButton";
 import { UserAvatar } from "@/components/social/UserAvatar";
@@ -151,6 +152,7 @@ export function EntryContent({ entryId }: { entryId: string }) {
             </Link>
             {releaseYear && <>, {releaseYear}</>}
           </p>
+          <SpotifyLink type="album" id={album.spotifyId} name={album.title} className="mt-2" />
         </header>
 
         <TrackGraph tracks={entry.tracks} className="hidden lg:block" />

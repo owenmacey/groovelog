@@ -180,6 +180,7 @@ The first-run flow from `PRODUCT.md`: **create account → music preferences →
 - **Private or followers-only posts** (29 Dec 2026): built, then the owner changed their mind before it went live. Don't add them without asking.
 
 ## Known issues and loose ends
+- **Spotify's new terms apply from 7 January 2027** (checked 29 Dec 2026). The app is on their free "Personal" tier: non-commercial, up to five Spotify users. "Business" needs a registered business and approval, with no minimum size any more. Their rules also want a link back beside covers and details (`SpotifyLink`, on album, song, artist and entry pages) and limit storing their data permanently, which our catalog tables do. Owner still to decide: apply for Business, or move to an open source such as MusicBrainz. Settle this before any app store work. Their API no longer returns song previews (`preview_url` is always empty); their embedded player still plays them.
 - **Vercel settings:** both Turnstile keys and `RESEND_API_KEY` are set for Production, and `BLOB_READ_WRITE_TOKEN` is no longer there (Blob uses OIDC). Not confirmed: an avatar upload on the live site since then, and the owner's review of the Terms and Privacy pages.
 - The share card and invite flow haven't been checked on the live site yet.
 - Vercel build logs warn that `BLOB_STORE_ID`, `BLOB_WEBHOOK_PUBLIC_KEY`, `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` aren't in `turbo.json` `globalEnv`. Harmless at runtime; add them to silence it.
