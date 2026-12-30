@@ -10,6 +10,8 @@ import { RatingInput } from "@/components/rating/RatingInput";
 import { ScoreBlock, TrackRows, average } from "@/components/landing/EntrySheet";
 import type { SheetTrack } from "@/components/landing/EntrySheet";
 import { FavouriteSelect } from "@/components/entry/FavouriteSelect";
+import { SnippetPlayer, useSnippetPlayer } from "@/components/entry/SnippetPlayer";
+import { SongButton } from "@/components/entry/SongButton";
 import { Button } from "@/components/ui/Button";
 import { formatRating } from "@/lib/utils";
 import { ShareCardButton } from "@/components/share/ShareCardDialog";
@@ -75,6 +77,8 @@ export function AlbumSheet({
   const draftGone = started.error?.data?.code === "NOT_FOUND";
   const draftReady = startedId === null || filledIn || draftGone;
 
+  const player = useSnippetPlayer();
+
   const getOrCreateDraft = trpc.entry.getOrCreateDraft.useMutation();
   const rateTrack = trpc.entry.rateTrack.useMutation();
   const updateDraft = trpc.entry.updateDraft.useMutation();
@@ -114,6 +118,7 @@ export function AlbumSheet({
     if (saving || !(as === "log" ? canSave : canDraft)) return;
     setSaving(as);
     setError(null);
+    player.close();
     try {
       const entry = await getOrCreateDraft.mutateAsync({ albumSpotifyId: album.spotifyId });
       if (entry.status === "published") {
@@ -230,6 +235,16 @@ export function AlbumSheet({
                     tracks={tracks}
                     collapseAfter={Infinity}
                     onRate={(id, raw) => setTrackRatings((r) => ({ ...r, [id]: raw }))}
+                    renderTitle={(t, titleClassName) => (
+                      <SongButton
+                        title={t.title}
+                        titleClassName={titleClassName}
+                        className="-ml-3 w-[calc(100%+0.75rem)]"
+                        isPlaying={player.isPlaying && player.track?.spotifyId === t.id}
+                        isOpen={player.track?.spotifyId === t.id}
+                        onPress={() => player.press({ spotifyId: t.id, title: t.title })}
+                      />
+                    )}
                   />
                   <FavouriteSelect
                     tracks={tracks.map((t) => ({ spotifyId: t.id, title: t.title }))}
@@ -255,6 +270,7 @@ export function AlbumSheet({
             </div>
 
             <div className="sticky bottom-0 border-t border-border-default bg-bg-surface px-5 py-4 sm:px-8">
+              <SnippetPlayer {...player} />
               {error && (
                 <p role="alert" className="mb-3 text-sm text-error">
                   {error}

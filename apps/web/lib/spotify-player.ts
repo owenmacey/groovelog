@@ -2,9 +2,10 @@
 export type SpotifyController = {
   loadUri: (uri: string) => void;
   play: () => void;
-  togglePlay: () => void;
+  pause: () => void;
+  resume: () => void;
   destroy: () => void;
-  addListener: (event: "ready" | "playback_update", listener: (e: { data: { isPaused: boolean } }) => void) => void;
+  addListener: (event: "ready" | "playback_update", listener: (e: { data: { isPaused: boolean; position: number; duration: number } }) => void) => void;
 };
 type SpotifyApi = {
   createController: (

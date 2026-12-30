@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image, { getImageProps } from "next/image";
 import type { WallCover } from "@/lib/landing";
 import { WallPause } from "./WallPause";
 
@@ -81,7 +81,7 @@ function MovingWall({ covers, sizes }: { covers: WallCover[]; sizes: string }) {
                   className="wall-cover wall-tile group relative aspect-square shrink-0 overflow-hidden bg-bg-surface"
                   style={{ animationDelay: `${(col + r) * 45}ms` }}
                 >
-                  <CoverTile cover={cover} sizes={sizes} priority={r < 3 && k < PER_ROW} />
+                  <CoverTile cover={cover} sizes={sizes} lean eager={k < 4} />
                 </div>
               );
             })}
@@ -92,17 +92,41 @@ function MovingWall({ covers, sizes }: { covers: WallCover[]; sizes: string }) {
   );
 }
 
-function CoverTile({ cover, sizes, priority }: { cover: WallCover; sizes: string; priority: boolean }) {
+const COVER_CLASS = "object-cover transition-[filter,transform] duration-500 ease-out group-hover:scale-[1.03] group-hover:brightness-110";
+
+/**
+ * The moving wall holds 216 images, so each one is kept short: next/image would list 11 sizes up to
+ * 3840px for every cover, which made the page 940 KB of HTML. These three cover every screen.
+ */
+const LEAN_WIDTHS = /&w=(256|384|640)&/;
+function LeanCover({ src, sizes, eager }: { src: string; sizes: string; eager: boolean }) {
+  const { props } = getImageProps({ src, alt: "", width: 384, height: 384, sizes });
+  const all = (props.srcSet ?? "").split(", ").filter((s) => LEAN_WIDTHS.test(s));
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      sizes={sizes}
+      srcSet={all.join(", ")}
+      src={all[0]?.split(" ")[0] ?? src}
+      alt=""
+      loading={eager ? "eager" : "lazy"}
+      decoding="async"
+      className={`absolute inset-0 h-full w-full ${COVER_CLASS}`}
+    />
+  );
+}
+
+function CoverTile({ cover, sizes, priority = false, lean = false, eager = false }: { cover: WallCover; sizes: string; priority?: boolean; lean?: boolean; eager?: boolean }) {
   return (
     <>
-      <Image
+      {lean ? <LeanCover src={cover.coverUrl} sizes={sizes} eager={eager} /> : <Image
         src={cover.coverUrl}
         alt=""
         fill
         sizes={sizes}
-        className="object-cover transition-[filter,transform] duration-500 ease-out group-hover:scale-[1.03] group-hover:brightness-110"
+        className={COVER_CLASS}
         priority={priority}
-      />
+      />}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-full bg-[rgba(13,12,10,0.90)] px-2.5 py-2 transition-transform duration-300 ease-out group-hover:translate-y-0">
         <p className="truncate text-[13px] font-semibold text-text-primary leading-tight">{cover.title}</p>
         <p className="truncate text-xs text-text-secondary leading-tight">{cover.artist}</p>

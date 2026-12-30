@@ -22,11 +22,14 @@ export function TrackRows({
   tracks,
   onRate,
   collapseAfter = COLLAPSED_ROWS,
+  renderTitle,
 }: {
   tracks: SheetTrack[];
   onRate?: (id: string, raw: number) => void;
   /** Rows shown before "Show all"; pass Infinity to always show every track. */
   collapseAfter?: number;
+  /** Something other than plain text for the title, such as one with a play button. */
+  renderTitle?: (track: SheetTrack, titleClassName: string) => React.ReactNode;
 }) {
   const [expanded, setExpanded] = useState(false);
   const visible = expanded ? tracks : tracks.slice(0, collapseAfter);
@@ -36,40 +39,39 @@ export function TrackRows({
   return (
     <div>
       <ol className="border-t border-border-default">
-        {visible.map((t) => (
-          <li
-            key={t.id}
-            className={cn(
-              "grid sm:grid-cols-[2rem_minmax(0,1fr)_auto_3.5rem] items-center gap-x-3 min-h-11 border-b border-border-default",
-              onRate ? "grid-cols-[2rem_minmax(0,1fr)]" : "grid-cols-[2rem_minmax(0,1fr)_auto]"
-            )}
-          >
-            <span className={cn("font-mono text-xs text-text-secondary tabular-nums", onRate && "pt-2.5 sm:pt-0")}>{String(t.trackNumber).padStart(2, "0")}</span>
-            <span
+        {visible.map((t) => {
+          const titleClassName = t.rating !== null && t.rating === top && top > 0 ? "text-accent-gold font-semibold" : "text-text-primary";
+          return (
+            <li
+              key={t.id}
               className={cn(
-                "truncate text-[15px]",
-                onRate && "pt-2.5 sm:pt-0",
-                t.rating !== null && t.rating === top && top > 0 ? "text-accent-gold font-semibold" : "text-text-primary"
+                "grid sm:grid-cols-[2rem_minmax(0,1fr)_auto_3.5rem] items-center gap-x-3 min-h-11 border-b border-border-default",
+                onRate ? "grid-cols-[2rem_minmax(0,1fr)]" : "grid-cols-[2rem_minmax(0,1fr)_auto]"
               )}
             >
-              {t.title}
-            </span>
-            {onRate ? (
-              // On phones the stars get their own line, so they can be big enough for a thumb.
-              <RatingInput
-                label={`Your rating for ${t.title}`}
-                value={t.rating}
-                onChange={(raw) => onRate(t.id, raw)}
-                className="col-start-2 -ml-1 pb-1.5 sm:col-start-auto sm:ml-0 sm:pb-0"
-              />
-            ) : (
-              <HalfStarRating value={t.rating} size="sm" />
-            )}
-            <span className="hidden sm:block font-mono text-xs text-text-secondary text-right tabular-nums">
-              {formatDurationMs(t.durationMs)}
-            </span>
-          </li>
-        ))}
+              <span className={cn("font-mono text-xs text-text-secondary tabular-nums", onRate && !renderTitle && "pt-2.5 sm:pt-0")}>{String(t.trackNumber).padStart(2, "0")}</span>
+              {renderTitle ? (
+                renderTitle(t, titleClassName)
+              ) : (
+                <span className={cn("truncate text-[15px]", onRate && "pt-2.5 sm:pt-0", titleClassName)}>{t.title}</span>
+              )}
+              {onRate ? (
+                // On phones the stars get their own line, so they can be big enough for a thumb.
+                <RatingInput
+                  label={`Your rating for ${t.title}`}
+                  value={t.rating}
+                  onChange={(raw) => onRate(t.id, raw)}
+                  className="col-start-2 -ml-1 pb-1.5 sm:col-start-auto sm:ml-0 sm:pb-0"
+                />
+              ) : (
+                <HalfStarRating value={t.rating} size="sm" />
+              )}
+              <span className="hidden sm:block font-mono text-xs text-text-secondary text-right tabular-nums">
+                {formatDurationMs(t.durationMs)}
+              </span>
+            </li>
+          );
+        })}
       </ol>
       {(hidden > 0 || expanded) && (
         <button

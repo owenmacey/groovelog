@@ -1,5 +1,6 @@
-import { Pause, Play, X } from "lucide-react";
+import { X } from "lucide-react";
 import { RatingInput } from "@/components/rating/RatingInput";
+import { SongButton } from "./SongButton";
 
 export interface TrackItem {
   id: string;
@@ -52,22 +53,12 @@ export function TrackRatingsList({
                     <span className="font-mono text-xs tabular-nums text-text-secondary">
                       {String(t.trackNumber).padStart(2, "0")}
                     </span>
-                    {/* The title is part of the button, so there's plenty to tap. */}
-                    <button
-                      type="button"
-                      aria-label={`${playingId === t.spotifyId ? "Pause" : "Play"} a preview of ${t.title}`}
-                      onClick={() => onPlay(t)}
-                      className={`flex min-h-12 w-full min-w-0 touch-manipulation items-center rounded-sm text-left transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-gold ${openId === t.spotifyId ? "text-text-primary" : "text-text-secondary"}`}
-                    >
-                      <span className="inline-flex w-11 shrink-0 justify-center sm:w-10">
-                        {playingId === t.spotifyId ? (
-                          <Pause className="h-5 w-5 fill-current sm:h-4 sm:w-4" aria-hidden />
-                        ) : (
-                          <Play className="h-5 w-5 fill-current sm:h-4 sm:w-4" aria-hidden />
-                        )}
-                      </span>
-                      <span className="min-w-0 break-words py-2 text-[15px] leading-snug text-text-primary">{t.title}</span>
-                    </button>
+                    <SongButton
+                      title={t.title}
+                      isPlaying={playingId === t.spotifyId}
+                      isOpen={openId === t.spotifyId}
+                      onPress={() => onPlay(t)}
+                    />
                     <RatingInput
                       label={`Your rating for ${t.title}`}
                       value={rating}

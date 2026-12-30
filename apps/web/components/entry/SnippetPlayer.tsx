@@ -15,6 +15,10 @@ export function useSnippetPlayer() {
   const controller = useRef<SpotifyController | null>(null);
   /** The song last asked for, which may have changed while the player was loading. */
   const wanted = useRef<string | null>(null);
+  /** When a pause was asked for. Spotify can miss one that arrives just as a song starts. */
+  const pausedAt = useRef(0);
+  /** The preview played to its end, so the next press starts it over. */
+  const ended = useRef(false);
   /** Goes up each time the player is closed, so one still loading knows not to appear. */
   const session = useRef(0);
 
@@ -50,7 +54,12 @@ export function useSnippetPlayer() {
           created.play();
         });
         created.addListener("playback_update", (e) => {
-          if (session.current === mine) setIsPlaying(!e.data.isPaused);
+          if (session.current !== mine) return;
+          // Spotify doesn't report a pause at the end, only that it's at the last second.
+          ended.current = e.data.duration > 0 && e.data.position >= e.data.duration;
+          if (ended.current) setIsPlaying(false);
+          else if (!e.data.isPaused && Date.now() - pausedAt.current < 1500) created.pause();
+          else setIsPlaying(!e.data.isPaused);
         });
       });
     } catch {
@@ -61,11 +70,24 @@ export function useSnippetPlayer() {
   /** The play button beside a song: starts it, or pauses and resumes the one already in the player. */
   function press(next: SnippetTrack) {
     if (next.spotifyId === wanted.current && !failed) {
-      controller.current?.togglePlay();
+      if (isPlaying) {
+        pausedAt.current = Date.now();
+        setIsPlaying(false);
+        controller.current?.pause();
+      } else {
+        pausedAt.current = 0;
+        if (ended.current) {
+          ended.current = false;
+          controller.current?.loadUri(`spotify:track:${next.spotifyId}`);
+          controller.current?.play();
+        } else controller.current?.resume();
+      }
       return;
     }
     const isOpen = wanted.current !== null && !failed;
     wanted.current = next.spotifyId;
+    pausedAt.current = 0;
+    ended.current = false;
     setTrack(next);
     setIsPlaying(false);
     setFailed(false);
