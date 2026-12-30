@@ -1,16 +1,22 @@
 import { TRPCError } from "@trpc/server";
 import bcrypt from "bcryptjs";
+import type { Redis } from "ioredis";
 import { eq, and, sql } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
 import { users, accounts, follows } from "@groovelog/db";
-import { registerSchema, loginSchema, deleteAccountSchema, requestPasswordResetSchema, resetPasswordSchema } from "@groovelog/validators";
+import { registerSchema, loginSchema, changeEmailSchema, confirmEmailSchema, deleteAccountSchema, requestPasswordResetSchema, resetPasswordSchema } from "@groovelog/validators";
 import { router, publicProcedure, protectedProcedure } from "../trpc";
 import { getAuth } from "../lib/auth";
 import { checkContent } from "../lib/moderation";
+import { changeEmail, confirmEmail, hasLiveLink, sendConfirmLink } from "../lib/confirm-email";
 import { deleteAccount } from "../lib/delete-account";
 import { resetPassword, sendResetLink } from "../lib/password-reset";
 import { tooManyTries } from "../lib/tries";
 import { verifyTurnstile } from "../lib/turnstile";
+
+/** Each account can cause this many confirmation emails a day. All of Groovelog shares 100 a day on Resend's free plan. */
+const tooManyConfirmEmails = (redis: Redis, userId: string) => tooManyTries(redis, `confirm-email:${userId}`, 5, 24 * 60 * 60);
+const TOO_MANY_CONFIRM = { code: "TOO_MANY_REQUESTS", message: "That’s a lot of emails for one day. Check your spam folder, or try again tomorrow." } as const;
 
 export const authRouter = router({
   // Register creates the user + credential account manually so we can store username.
@@ -120,6 +126,12 @@ export const authRouter = router({
         }
       }
 
+      // Sign-up never fails because of this, and never waits long: the feed offers to send it again.
+      const sending = sendConfirmLink(ctx.db, { id: userId, email: input.email }).catch((err) => {
+        console.error("[auth.register] confirmation email not sent:", err instanceof Error ? err.message : err);
+      });
+      await Promise.race([sending, new Promise((resolve) => setTimeout(resolve, 3000))]);
+
       return { success: true };
     }),
 
@@ -221,6 +233,62 @@ export const authRouter = router({
       throw new TRPCError({ code: "BAD_REQUEST", message: "This link has expired or already been used." });
     }
     return { ok: true };
+  }),
+
+  /** What the note in the feed needs. `sent`: a link that still works is out there. */
+  emailStatus: protectedProcedure.query(async ({ ctx }) => {
+    const user = await ctx.db.query.users.findFirst({ where: eq(users.id, ctx.user.id), columns: { email: true, emailVerified: true } });
+    if (!user) throw new TRPCError({ code: "NOT_FOUND" });
+    return { email: user.email, confirmed: user.emailVerified, sent: !user.emailVerified && (await hasLiveLink(ctx.db, ctx.user.id, user.email)) };
+  }),
+
+  sendConfirmation: protectedProcedure.mutation(async ({ ctx }) => {
+    const user = await ctx.db.query.users.findFirst({ where: eq(users.id, ctx.user.id), columns: { id: true, email: true, emailVerified: true } });
+    if (!user) throw new TRPCError({ code: "NOT_FOUND" });
+    if (user.emailVerified) return { ok: true };
+    if (await tooManyConfirmEmails(ctx.redis, user.id)) throw new TRPCError(TOO_MANY_CONFIRM);
+    try {
+      await sendConfirmLink(ctx.db, user);
+    } catch (err) {
+      console.error("[auth.sendConfirmation] not sent:", err instanceof Error ? err.message : err);
+      throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "That email didn’t send. Try again in a few minutes." });
+    }
+    return { ok: true };
+  }),
+
+  /** Open to anyone with the link: it's often opened on a device that isn't logged in. */
+  confirmEmail: publicProcedure.input(confirmEmailSchema).mutation(async ({ input, ctx }) => {
+    if (!(await confirmEmail(ctx.db, input.token))) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "This link has expired or already been used." });
+    }
+    return { ok: true };
+  }),
+
+  /** For fixing a mistyped address. Only until it's confirmed: after that it's what proves the account is theirs. */
+  changeEmail: protectedProcedure.input(changeEmailSchema).mutation(async ({ input, ctx }) => {
+    const account = await ctx.db.query.accounts.findFirst({
+      where: and(eq(accounts.userId, ctx.user.id), eq(accounts.providerId, "credential")),
+      columns: { password: true },
+    });
+    if (!account?.password) throw new TRPCError({ code: "BAD_REQUEST", message: "This account has no password, so its address can’t be changed here." });
+    if (await tooManyTries(ctx.redis, `change-email:${ctx.user.id}`, 5, 15 * 60)) {
+      throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Too many tries. Wait 15 minutes, then try again." });
+    }
+    if (!(await bcrypt.compare(input.password, account.password))) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "That’s not your password." });
+    }
+    if (await tooManyConfirmEmails(ctx.redis, ctx.user.id)) throw new TRPCError(TOO_MANY_CONFIRM);
+
+    const result = await changeEmail(ctx.db, ctx.user.id, input.email);
+    if (result === "taken") throw new TRPCError({ code: "CONFLICT", message: "Another account already uses that email." });
+    if (result === "confirmed") throw new TRPCError({ code: "BAD_REQUEST", message: "Your email is already confirmed." });
+    try {
+      await sendConfirmLink(ctx.db, { id: ctx.user.id, email: input.email });
+      return { sent: true };
+    } catch (err) {
+      console.error("[auth.changeEmail] not sent:", err instanceof Error ? err.message : err);
+      return { sent: false };
+    }
   }),
 
   /** Deletes the account for good. Open to banned members too: leaving is always allowed. */

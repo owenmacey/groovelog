@@ -2,6 +2,7 @@ import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { entryComments, feedEvents, users, verifications } from "@groovelog/db";
 import type { DB } from "@groovelog/db";
 import { deleteAvatarFile } from "./avatar";
+import { confirmLinksOf } from "./confirm-email";
 import { resetLinksOf } from "./password-reset";
 
 /**
@@ -24,6 +25,7 @@ export async function deleteAccount(db: DB, userId: string) {
     await tx.delete(feedEvents).where(and(eq(feedEvents.type, "followed"), sql`${feedEvents.payload}->>'targetUserId' = ${userId}`));
 
     await tx.delete(verifications).where(resetLinksOf(userId));
+    await tx.delete(verifications).where(confirmLinksOf(userId));
 
     const [gone] = await tx.delete(users).where(eq(users.id, userId)).returning({ avatarUrl: users.avatarUrl });
 

@@ -11,10 +11,10 @@ const CHANGED_AT = new Date("2026-12-26T00:00:00Z");
 
 const link = "font-semibold underline decoration-border-strong underline-offset-4 hover:decoration-text-primary";
 
-/** Tells existing members that comments are here and the Terms changed with them, until they close it. */
-export function UpdateNote() {
+/** Tells existing members that comments are here and the Terms changed with them, until they close it. `children` take its place after that, so notes never stack up. */
+export function UpdateNote({ children }: { children: React.ReactNode }) {
   const { data: me } = trpc.auth.me.useQuery();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<boolean | null>(null);
 
   useEffect(() => {
     try {
@@ -25,7 +25,8 @@ export function UpdateNote() {
     }
   }, []);
 
-  if (!open || !me || new Date(me.createdAt) >= CHANGED_AT) return null;
+  if (open === null || !me) return null;
+  if (!open || new Date(me.createdAt) >= CHANGED_AT) return <>{children}</>;
 
   function close() {
     setOpen(false);

@@ -4,7 +4,8 @@ import { createId } from "@paralleldrive/cuid2";
 import { and, eq, gt, like, lt, sql } from "drizzle-orm";
 import { accounts, sessions, users, verifications } from "@groovelog/db";
 import type { DB } from "@groovelog/db";
-import { sendEmail } from "./email";
+import { confirmLinksOf } from "./confirm-email";
+import { linkEmail, sendEmail } from "./email";
 
 const LASTS_MS = 60 * 60 * 1000;
 const PREFIX = "groovelog-password-reset:";
@@ -36,19 +37,16 @@ export async function sendResetLink(db: DB, email: string): Promise<void> {
   });
 
   const link = `${process.env["BETTER_AUTH_URL"] ?? "http://localhost:3000"}/reset-password?token=${token}`;
-  const intro = `Someone asked to reset the password for @${user.username} on Groovelog. If it was you, choose a new one here:`;
-  const outro = "The link works once, for the next hour. If you didn’t ask for this, ignore this email and your password stays the same.";
   const message = {
     to: user.email,
     subject: "Reset your Groovelog password",
-    text: `${intro}\n\n${link}\n\n${outro}`,
-    // Usernames are only letters, numbers and underscores, so nothing here needs escaping.
-    html: `<div style="max-width:480px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#1e1c18">
-<p>${intro}</p>
-<p style="margin:24px 0"><a href="${link}" style="display:inline-block;padding:12px 20px;border-radius:4px;background:#d6a040;color:#0d0c0a;font-weight:bold;text-decoration:none">Choose a new password</a></p>
-<p>${outro}</p>
-<p style="font-size:14px;color:#6b6656">If the button doesn’t work, copy this into your browser:<br><a href="${link}" style="color:#6b6656;word-break:break-all">${link}</a></p>
-</div>`,
+    ...linkEmail({
+      // Usernames are only letters, numbers, full stops and underscores, so this is safe in an email.
+      intro: `Someone asked to reset the password for @${user.username} on Groovelog. If it was you, choose a new one here:`,
+      button: "Choose a new password",
+      link,
+      outro: "The link works once, for the next hour. If you didn’t ask for this, ignore this email and your password stays the same.",
+    }),
   };
   await sendEmail(message, `password-reset/${identifierFor(token).slice(PREFIX.length)}`);
 }
@@ -77,6 +75,9 @@ export async function resetPassword(db: DB, token: string, password: string): Pr
       await tx.insert(accounts).values({ id: createId(), accountId: user.id, providerId: "credential", userId: user.id, password: hash, createdAt: now, updatedAt: now });
     }
     await tx.delete(verifications).where(resetLinksOf(user.id));
+    // The link came from their inbox, which is all that confirming an address proves. Changing the address cancels reset links.
+    await tx.update(users).set({ emailVerified: true, updatedAt: now }).where(eq(users.id, user.id));
+    await tx.delete(verifications).where(confirmLinksOf(user.id));
     await tx.delete(sessions).where(eq(sessions.userId, user.id));
     return true;
   });

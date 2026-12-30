@@ -8,6 +8,7 @@ import { FeedGroup } from "@/components/feed/FeedGroup";
 import { Button } from "@/components/ui/Button";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
+import { ConfirmEmailNote } from "./ConfirmEmailNote";
 import { FeedSkeleton } from "./FeedSkeleton";
 import { UpdateNote } from "./UpdateNote";
 
@@ -21,7 +22,9 @@ export function FeedContent() {
 
   return (
     <>
-      <UpdateNote />
+      <UpdateNote>
+        <ConfirmEmailNote />
+      </UpdateNote>
       <h1 className="sr-only">{scope === "everyone" ? "Everyone’s logs" : "From people you follow"}</h1>
       <div role="group" aria-label="Whose logs to show" className="-mx-4 flex border-b border-border-default sm:mx-0">
         <ScopeTab selected={scope === "following"} onClick={() => show("following")}>

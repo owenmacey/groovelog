@@ -80,6 +80,10 @@ export const resetPasswordSchema = z.object({
   password: z.string().min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters`).max(200),
 });
 
+export const confirmEmailSchema = z.object({ token: z.string().min(1).max(200) });
+
+export const changeEmailSchema = z.object({ email: emailSchema, password: z.string().min(1).max(200) });
+
 export const deleteAccountSchema = z.object({ password: z.string().min(1).max(200) });
 
 export const updateProfileSchema = z.object({

@@ -7,6 +7,19 @@
  */
 const FROM = "Groovelog <noreply@mail.groovelog.live>";
 
+/** An email that is one link: a line saying why, a button, and a line underneath. Nothing is escaped, so never pass in what a member typed. */
+export function linkEmail({ intro, button, link, outro }: { intro: string; button: string; link: string; outro: string }) {
+  return {
+    text: `${intro}\n\n${link}\n\n${outro}`,
+    html: `<div style="max-width:480px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#1e1c18">
+<p>${intro}</p>
+<p style="margin:24px 0"><a href="${link}" style="display:inline-block;padding:12px 20px;border-radius:4px;background:#d6a040;color:#0d0c0a;font-weight:bold;text-decoration:none">${button}</a></p>
+<p>${outro}</p>
+<p style="font-size:14px;color:#6b6656">If the button doesn’t work, copy this into your browser:<br><a href="${link}" style="color:#6b6656;word-break:break-all">${link}</a></p>
+</div>`,
+  };
+}
+
 /** `idempotencyKey`: the same for every try at one email, so trying again can't send it twice. */
 export async function sendEmail(message: { to: string; subject: string; text: string; html: string }, idempotencyKey: string): Promise<void> {
   const key = process.env["RESEND_API_KEY"];
