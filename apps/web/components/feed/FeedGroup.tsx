@@ -1,60 +1,114 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@groovelog/api";
-import { HalfStarRating } from "@/components/rating/HalfStarRating";
-import { formatRating } from "@/lib/utils";
-import { PostHeader } from "./FeedEntry";
+import { useLike } from "@/components/entry/useLike";
+import { cn } from "@/lib/utils";
+import { AlbumLine, PostActions, PostCover, PostHeader } from "./PostParts";
 
 type Group = Extract<inferRouterOutputs<AppRouter>["feed"]["list"]["items"][number], { kind: "group" }>;
 
-/** Several albums rated in one sitting, best first. All on show at once, so none has to stand for the rest. */
+const ARROW =
+  "absolute top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-sm bg-bg-base text-text-primary transition-colors hover:bg-bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-gold md:inline-flex";
+
+/**
+ * Several albums rated in one sitting, best first. One full-size post to swipe through, so each album
+ * gets the same cover, likes and comments as one posted alone. The small covers show there's more.
+ */
 export function FeedGroup({ group }: { group: Group }) {
   const { user, count, entries, publishedAt } = group;
   const more = count - entries.length;
+  const slidesRef = useRef<HTMLUListElement>(null);
+  const thumbsRef = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(0);
+  const current = entries[at] ?? entries[0]!;
+  const like = useLike({ entryId: current.id, isLiked: current.isLiked, likeCount: current.likeCount });
+
+  const show = (index: number) => {
+    const el = slidesRef.current;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el?.scrollTo({ left: index * el.clientWidth, behavior: still ? "auto" : "smooth" });
+  };
+
+  // Keeps the current small cover in sight. Moves that row only, never the page.
+  useEffect(() => {
+    const row = thumbsRef.current;
+    const thumb = row?.children[at] as HTMLElement | undefined;
+    if (row && thumb) row.scrollLeft = thumb.offsetLeft - (row.clientWidth - thumb.clientWidth) / 2;
+  }, [at]);
 
   return (
-    <article className="py-8 md:py-12">
+    <article className="pb-7 pt-4">
       <PostHeader user={user} publishedAt={publishedAt}>
-        logged {count} albums
+        Logged {count} albums
       </PostHeader>
-      <p className="mt-3 text-text-secondary md:hidden">Logged {count} albums</p>
 
-      <ul className="mt-3 grid grid-cols-3 gap-x-2.5 gap-y-5 md:mt-6 md:grid-cols-4 md:gap-x-5 md:gap-y-7">
-        {entries.map(({ id, album, overallRating }) => (
-          <li key={id} className="min-w-0">
-            <Link href={`/entry/${id}`} className="group block">
-              <div className="aspect-square bg-bg-elevated">
-                {album.coverUrl && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={album.coverUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
-                )}
-              </div>
-              {overallRating !== null && (
-                <div className="mt-2.5 flex items-center gap-2 font-semibold text-text-primary md:text-lg">
-                  <span aria-hidden>
-                    <HalfStarRating value={overallRating} size="sm" />
-                  </span>
-                  {/* Three covers across a phone leave room for the stars alone. */}
-                  <span className="sr-only md:not-sr-only">
-                    <span className="sr-only">Rated </span>
-                    {formatRating(overallRating)}
-                  </span>
-                </div>
-              )}
-              <p className="mt-1 truncate text-sm font-semibold text-text-primary underline-offset-4 group-hover:underline md:text-[15px]">
-                {album.title}
-              </p>
-              <p className="truncate text-[13px] text-text-secondary md:text-sm">{album.artist.name}</p>
-            </Link>
-          </li>
-        ))}
-      </ul>
-
-      {more > 0 && (
-        <Link
-          href={`/user/${user.username}`}
-          className="mt-5 inline-block text-sm text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
+      <div className="relative -mx-4 mt-3 sm:mx-0">
+        <ul
+          ref={slidesRef}
+          aria-label={`Albums ${user.displayName} logged`}
+          onScroll={(e) => {
+            const { scrollLeft, clientWidth } = e.currentTarget;
+            setAt(Math.min(entries.length - 1, Math.max(0, Math.round(scrollLeft / clientWidth))));
+          }}
+          className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
+          {entries.map(({ id, album }) => (
+            <li key={id} className="w-full shrink-0 snap-center snap-always">
+              <PostCover entryId={id} label={`${user.displayName}’s entry for ${album.title}`} coverUrl={album.coverUrl} like={like} />
+            </li>
+          ))}
+        </ul>
+        <span aria-hidden className="pointer-events-none absolute right-3 top-3 rounded-sm bg-bg-base px-2 py-1 text-sm font-semibold tabular-nums text-text-primary">
+          {at + 1}/{entries.length}
+        </span>
+        {at > 0 && (
+          <button type="button" aria-label="Previous album" onClick={() => show(at - 1)} className={`${ARROW} left-3`}>
+            <ChevronLeft className="h-5 w-5" aria-hidden />
+          </button>
+        )}
+        {at < entries.length - 1 && (
+          <button type="button" aria-label="Next album" onClick={() => show(at + 1)} className={`${ARROW} right-3`}>
+            <ChevronRight className="h-5 w-5" aria-hidden />
+          </button>
+        )}
+      </div>
+
+      <div
+        ref={thumbsRef}
+        role="group"
+        aria-label="Choose an album"
+        className="relative -mx-4 mt-1.5 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {entries.map(({ id, album }, i) => (
+          <button
+            key={id}
+            type="button"
+            aria-label={album.title}
+            aria-current={i === at}
+            onClick={() => show(i)}
+            className={cn(
+              "h-14 w-14 shrink-0 border-2 bg-bg-elevated transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-gold",
+              i === at ? "border-text-primary" : "border-transparent opacity-60 hover:opacity-100"
+            )}
+          >
+            {album.coverUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={album.coverUrl} alt="" loading="lazy" draggable={false} className="h-full w-full object-cover" />
+            )}
+          </button>
+        ))}
+      </div>
+
+      <PostActions entryId={current.id} albumTitle={current.album.title} by={user.displayName} commentCount={current.commentCount} like={like} />
+      <div aria-live="polite">
+        <AlbumLine album={current.album} rating={current.overallRating} oneLine />
+      </div>
+      {more > 0 && (
+        <Link href={`/user/${user.username}`} className="mt-1 inline-block py-1.5 text-[15px] text-text-secondary underline-offset-4 hover:text-text-primary hover:underline">
           And {more} more in {user.displayName}’s log
         </Link>
       )}

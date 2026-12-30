@@ -238,6 +238,26 @@ img {
   }
 }
 
+/* Feed: the heart that shows over a cover when it's double-tapped. */
+@keyframes likePop {
+  0% { transform: scale(0.6); opacity: 0; }
+  20% { transform: scale(1.1); opacity: 1; }
+  35%, 70% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
+}
+@keyframes likeFade {
+  0%, 100% { opacity: 0; }
+  20%, 70% { opacity: 1; }
+}
+.like-pop {
+  animation: likePop 800ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .like-pop {
+    animation-name: likeFade;
+  }
+}
+
 /* Onboarding: an album opened from the wall slides in over it. */
 @keyframes sheetIn {
   from { transform: translateX(32px); opacity: 0; }

@@ -155,7 +155,7 @@ Text in form fields is 16px on phones. Safari zooms the page in on anything smal
 - **Breakpoints:** Tailwind's defaults. Phones come first. The full top bar appears from 1024px.
 - **Lists:** rows separated by lines, not boxes.
 - **Walls of covers:** edge to edge, almost touching. 3 across on phones, 5 on tablets, 8 on wide screens.
-- **Feed posts:** a full-width cover on phones; on wide screens a 17rem cover with the person, rating and words beside it.
+- **Feed posts:** one centred column (31rem) on every screen: person, big square cover (edge to edge on phones), like/comment/share icons, album and rating, then their words. Several albums logged together are one post you swipe through, with small covers underneath to jump between them.
 - **Settings:** the name of each section on the left, its controls on the right, stacked on phones.
 
 ### Named Rules

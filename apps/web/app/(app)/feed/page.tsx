@@ -36,7 +36,7 @@ export default async function FeedPage() {
 
   return (
     <PageShell maxWidth="md">
-      <div className="mx-auto max-w-[34rem] md:max-w-none">
+      <div className="mx-auto -mt-4 max-w-[31rem]">
         <Suspense fallback={<FeedSkeleton />}>
           <FeedContent />
         </Suspense>

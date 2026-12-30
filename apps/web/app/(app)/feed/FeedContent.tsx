@@ -7,7 +7,7 @@ import { FeedEntry } from "@/components/feed/FeedEntry";
 import { FeedGroup } from "@/components/feed/FeedGroup";
 import { Button } from "@/components/ui/Button";
 import { trpc } from "@/lib/trpc";
-import { FilterButton } from "../search/FilterRow";
+import { cn } from "@/lib/utils";
 import { FeedSkeleton } from "./FeedSkeleton";
 import { UpdateNote } from "./UpdateNote";
 
@@ -22,29 +22,42 @@ export function FeedContent() {
   return (
     <>
       <UpdateNote />
-      <div className="mb-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-5 pt-2 sm:pt-4">
-        <h1 className="font-display text-3xl font-bold leading-[1.05] tracking-[-0.03em] sm:text-4xl md:text-5xl">
-          {scope === "everyone" ? "Everyone’s logs" : "From people you follow"}
-        </h1>
-        <div role="group" aria-label="Whose logs to show" className="flex gap-1.5">
-          <FilterButton selected={scope === "following"} onClick={() => show("following")}>
-            Following
-          </FilterButton>
-          <FilterButton selected={scope === "everyone"} onClick={() => show("everyone")}>
-            Everyone
-          </FilterButton>
-        </div>
+      <h1 className="sr-only">{scope === "everyone" ? "Everyone’s logs" : "From people you follow"}</h1>
+      <div role="group" aria-label="Whose logs to show" className="-mx-4 flex border-b border-border-default sm:mx-0">
+        <ScopeTab selected={scope === "following"} onClick={() => show("following")}>
+          Following
+        </ScopeTab>
+        <ScopeTab selected={scope === "everyone"} onClick={() => show("everyone")}>
+          Everyone
+        </ScopeTab>
       </div>
       <Entries key={scope} scope={scope} />
     </>
   );
 }
 
-function Entries({ scope }: { scope: Scope }) {
+function ScopeTab({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onClick}
+      className={cn(
+        "-mb-px h-12 flex-1 border-b-2 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-gold",
+        selected ? "border-text-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary"
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** `after` is what was already shown above, when everyone's logs carry on from the people you follow. */
+function Entries({ scope, after }: { scope: Scope; after?: Set<string> }) {
   const feed = trpc.feed.list.useInfiniteQuery({ scope }, { getNextPageParam: (page) => page.nextCursor });
   const { hasNextPage, isFetchingNextPage, fetchNextPage, isFetchNextPageError } = feed;
   // Something logged between two pages pushes the last post onto the next one too.
-  const posts = Array.from(new Map((feed.data?.pages ?? []).flatMap((p) => p.items).map((p) => [p.id, p])).values());
+  const posts = Array.from(new Map((feed.data?.pages ?? []).flatMap((p) => p.items).map((p) => [p.id, p])).values()).filter((p) => !after?.has(p.id));
 
   // Loads the next page just before the end is reached. After a failure it waits for the button.
   const endRef = useRef<HTMLDivElement>(null);
@@ -67,10 +80,13 @@ function Entries({ scope }: { scope: Scope }) {
       </div>
     );
   }
+  // Everything loaded so far was shown above. The marker keeps loading until something new turns up.
+  if (after && posts.length === 0) return hasNextPage ? <div ref={endRef} className="h-px" /> : null;
   if (posts.length === 0) return scope === "following" ? <NothingFollowed /> : <NothingYet />;
 
   return (
     <>
+      {after && <h2 className="border-t border-border-default pt-8 font-display text-2xl font-bold tracking-[-0.02em]">More from everyone</h2>}
       <ol className="divide-y divide-border-default">
         {posts.map((post) => (
           <li key={post.id}>{post.kind === "group" ? <FeedGroup group={post} /> : <FeedEntry entry={post.entry} />}</li>
@@ -87,17 +103,12 @@ function Entries({ scope }: { scope: Scope }) {
           Show more
         </Button>
       ) : (
-        <p className="border-t border-border-default py-8 text-text-secondary">
-          That’s everything so far.
-          {scope === "following" && (
-            <>
-              {" "}
-              <Link href="/following" className="font-semibold text-text-primary underline decoration-border-strong underline-offset-4 hover:decoration-text-primary">
-                See who you follow
-              </Link>
-            </>
-          )}
-        </p>
+        <>
+          <p className="border-t border-border-default py-8 text-text-secondary">
+            {scope === "following" ? "You’ve seen everything from the people you follow." : "That’s everything so far."}
+          </p>
+          {scope === "following" && <Entries scope="everyone" after={new Set(posts.map((p) => p.id))} />}
+        </>
       )}
     </>
   );

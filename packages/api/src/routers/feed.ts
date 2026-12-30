@@ -114,7 +114,7 @@ export const feedRouter = router({
           user: first.user,
           count: post.count,
           publishedAt: found.reduce<Date | null>((latest, e) => (e.publishedAt && (!latest || e.publishedAt > latest) ? e.publishedAt : latest), null),
-          entries: found.map(({ id, overallRating, album }) => ({ id, overallRating, album })),
+          entries: found.map(({ id, overallRating, album, isLiked, likeCount, commentCount }) => ({ id, overallRating, album, isLiked, likeCount, commentCount })),
         };
       });
 
