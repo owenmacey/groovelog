@@ -1,49 +1,91 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { trpc } from "@/lib/trpc";
+import { cn } from "@/lib/utils";
 
-/** Asks for the email to be confirmed, until it is. Nothing is held back in the meantime. */
+/** Closed for this visit. Kept here, not in storage, so it stays closed between pages and is back next time the site is opened. */
+let closedThisVisit = false;
+
+const lineButton = "h-12 shrink-0 rounded-sm px-2 text-[14px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-gold";
+
+/** One line asking for the email to be confirmed, until it is. Nothing is held back in the meantime. */
 export function ConfirmEmailNote() {
   const utils = trpc.useUtils();
   // Checked again on coming back to the tab, which is usually straight after pressing the button in the email.
   const { data: status } = trpc.auth.emailStatus.useQuery(undefined, { refetchOnWindowFocus: "always", retry: false });
+  const [closed, setClosed] = useState(closedThisVisit);
   const [fixing, setFixing] = useState(false);
   const send = trpc.auth.sendConfirmation.useMutation({
     onSuccess: () => {
-      toast.success("Sent. Check your inbox.");
+      toast.success(`Sent to ${status?.email}. If you can’t see it, check your junk folder.`, { duration: 8000 });
       void utils.auth.emailStatus.invalidate();
     },
     onError: (err) => toast.error(err.data?.code === "INTERNAL_SERVER_ERROR" ? "That email didn’t send. Try again in a few minutes." : err.message),
   });
 
-  if (!status || status.confirmed) return null;
+  const wanted = !!status && !status.confirmed && !closed;
+  if (!status) return null;
 
   return (
-    <aside aria-label="Confirm your email" className="mb-6 rounded-sm border border-border-default bg-bg-surface p-4">
-      <p className="text-[15px] leading-relaxed text-text-primary">Confirm your email so you can get back in if you forget your password.</p>
-      {fixing ? (
-        <FixAddress current={status.email} onClose={() => setFixing(false)} />
-      ) : (
-        <>
-          <p className="mt-1 break-words text-[15px] leading-relaxed text-text-secondary">
-            {status.sent ? "We sent a link to " : "Your address is "}
-            <span className="font-semibold text-text-primary">{status.email}</span>.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button variant="secondary" className="h-12 rounded-sm px-4 text-[15px] font-semibold sm:h-11" loading={send.isPending} onClick={() => send.mutate()}>
-              {status.sent ? "Send it again" : "Send me a link"}
-            </Button>
-            <Button variant="ghost" className="h-12 rounded-sm px-4 text-[15px] font-semibold sm:h-11" onClick={() => setFixing(true)}>
-              Fix the address
-            </Button>
-          </div>
-        </>
-      )}
-    </aside>
+    <Slide open={wanted}>
+      <aside aria-label="Confirm your email" className="mb-3 rounded-sm border border-border-default bg-bg-surface">
+        <div className="flex items-center pl-3 sm:pl-4">
+          <p className="min-w-0 flex-1 truncate text-[14px] text-text-primary">Confirm your email</p>
+          <Button variant="ghost" className={cn(lineButton, "text-text-primary")} loading={send.isPending} onClick={() => send.mutate()}>
+            {status.sent ? "Resend" : "Send link"}
+          </Button>
+          <Button variant="ghost" className={lineButton} aria-label="Fix address" aria-expanded={fixing} onClick={() => setFixing(!fixing)}>
+            <span>
+              Fix<span className="max-[380px]:hidden"> address</span>
+            </span>
+          </Button>
+          <button
+            type="button"
+            aria-label="Close this note"
+            onClick={() => {
+              closedThisVisit = true;
+              setClosed(true);
+            }}
+            className="inline-flex h-12 w-11 shrink-0 items-center justify-center rounded-sm text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-gold"
+          >
+            <X className="h-4 w-4" aria-hidden />
+          </button>
+        </div>
+        <Slide open={fixing}>
+          <FixAddress current={status.email} onClose={() => setFixing(false)} />
+        </Slide>
+      </aside>
+    </Slide>
+  );
+}
+
+/** Opens and closes by height, so what's below moves along with it instead of jumping. Its contents are gone once it's shut. */
+function Slide({ open, children }: { open: boolean; children: React.ReactNode }) {
+  const [mounted, setMounted] = useState(false);
+  const [grown, setGrown] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      // A moment at zero height first, so there's something to grow from.
+      const timer = setTimeout(() => setGrown(true), 30);
+      return () => clearTimeout(timer);
+    }
+    setGrown(false);
+    const timer = setTimeout(() => setMounted(false), 250);
+    return () => clearTimeout(timer);
+  }, [open]);
+
+  if (!mounted) return null;
+  return (
+    <div className={cn("grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none", grown ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
+      <div className="min-h-0 overflow-hidden">{children}</div>
+    </div>
   );
 }
 
@@ -53,7 +95,7 @@ function FixAddress({ current, onClose }: { current: string; onClose: () => void
   const [password, setPassword] = useState("");
   const change = trpc.auth.changeEmail.useMutation({
     onSuccess: async ({ sent }) => {
-      if (sent) toast.success("Address changed. Check your inbox for the link.");
+      if (sent) toast.success(`Link sent to ${next}. If you can’t see it, check your junk folder.`, { duration: 8000 });
       else toast.error("Your address is changed, but the email didn’t send. Try sending it again in a few minutes.");
       await Promise.all([utils.auth.emailStatus.invalidate(), utils.auth.me.invalidate()]);
       onClose();
@@ -68,7 +110,7 @@ function FixAddress({ current, onClose }: { current: string; onClose: () => void
 
   return (
     <form
-      className="mt-4 space-y-4"
+      className="space-y-4 border-t border-border-default p-3 sm:p-4"
       onSubmit={(e) => {
         e.preventDefault();
         if (!change.isPending) change.mutate({ email: next, password });

@@ -219,7 +219,7 @@ Easy to find wherever a review or person is shown. Like and Comment have an icon
 - **Error:** what went wrong and what to do, in one plain sentence: "Your drafts didn't load. Try again in a minute."
 
 ### Motion
-Quick and rare. Colours change in about 150ms. Covers sweep in when a wall opens, and the home page wall drifts slowly. All of it stops for people who have reduced motion turned on, except simple loading pulses and spinners.
+Quick and rare. Colours change in about 150ms. The confirm-your-email line slides open and shut. Covers sweep in when a wall opens, and the home page wall drifts slowly. All of it stops for people who have reduced motion turned on, except simple loading pulses and spinners.
 
 ## Do's and Don'ts
 

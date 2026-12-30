@@ -21,7 +21,7 @@ export function ForgotPasswordForm() {
           If there’s an account for <span className="font-semibold text-text-primary">{email.trim()}</span>, we’ve sent it a link to choose a new password. It works for an
           hour.
         </p>
-        <p className="mt-4 text-base leading-relaxed text-text-secondary">Nothing after a few minutes? Look in your spam folder, or check you typed the right address.</p>
+        <p className="mt-4 text-base leading-relaxed text-text-secondary">Nothing after a few minutes? Look in your junk or spam folder, or check you typed the right address.</p>
         <p className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm">
           <button type="button" onClick={() => request.reset()} className={link}>
             Try another address
