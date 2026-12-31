@@ -8,6 +8,7 @@ import { LogTimeline } from "@/components/profile/LogTimeline";
 import { RatingSpread } from "@/components/profile/RatingSpread";
 import { TopAlbums, TopTracks } from "@/components/profile/TopRated";
 import { DayOneBadge } from "@/components/social/DayOneBadge";
+import { DeleteAccountAsOwner } from "@/components/social/DeleteAccountAsOwner";
 import { FollowButton } from "@/components/social/FollowButton";
 import { ReportAccountButton } from "@/components/social/ReportAccount";
 import { UserAvatar } from "@/components/social/UserAvatar";
@@ -88,9 +89,10 @@ export function UserContent({ username }: { username: string }) {
                   Edit profile
                 </Link>
               ) : me ? (
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <FollowButton userId={user.id} username={user.username} isFollowing={isFollowing} />
                   <ReportAccountButton userId={user.id} name={user.displayName} />
+                  {me.isAdmin && <DeleteAccountAsOwner userId={user.id} username={user.username} />}
                 </div>
               ) : null}
             </div>

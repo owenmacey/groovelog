@@ -1,10 +1,12 @@
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { commentReports, entryComments, userReports, users } from "@groovelog/db";
-import { resolveReportSchema, resolveUserReportSchema, unbanSchema } from "@groovelog/validators";
+import { adminDeleteAccountSchema, resolveReportSchema, resolveUserReportSchema, unbanSchema } from "@groovelog/validators";
 import { adminProcedure, router } from "../trpc";
 import { removeComment } from "../lib/comments";
+import { deleteAccount } from "../lib/delete-account";
 import { publicUserColumns } from "../lib/public-user";
+import { usernameIs } from "../lib/username";
 
 /** Everything behind /reports. The owner's account only. */
 export const moderationRouter = router({
@@ -99,6 +101,18 @@ export const moderationRouter = router({
 
   unban: adminProcedure.input(unbanSchema).mutation(async ({ input, ctx }) => {
     await ctx.db.update(users).set({ bannedAt: null }).where(eq(users.id, input.userId));
+    return { ok: true };
+  }),
+
+  /** Deletes someone else's account and everything on it, the same way as deleting your own in Settings. */
+  deleteAccount: adminProcedure.input(adminDeleteAccountSchema).mutation(async ({ input, ctx }) => {
+    const target = await ctx.db.query.users.findFirst({
+      where: and(eq(users.id, input.userId), usernameIs(input.username)),
+      columns: { id: true, isAdmin: true },
+    });
+    if (!target) throw new TRPCError({ code: "NOT_FOUND", message: "That account has gone or changed its username. Refresh the page and check." });
+    if (target.isAdmin) throw new TRPCError({ code: "BAD_REQUEST", message: "This account looks after Reports, so it can’t be deleted here." });
+    await deleteAccount(ctx.db, target.id);
     return { ok: true };
   }),
 });

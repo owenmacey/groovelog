@@ -27,3 +27,6 @@ export const resolveUserReportSchema = z.object({
   /** When the newest report on screen was sent, so one that arrives later isn't cleared unread. */
   seenUpTo: z.date(),
 });
+
+/** The username is sent as well as the id, so the account deleted is certainly the one named on screen. */
+export const adminDeleteAccountSchema = z.object({ userId: z.string().min(1), username: z.string().min(1).max(30) });

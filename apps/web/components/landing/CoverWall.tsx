@@ -1,7 +1,5 @@
 import Image, { getImageProps } from "next/image";
 import type { WallCover } from "@/lib/landing";
-import { WallPause } from "./WallPause";
-
 
 /**
  * Full-bleed wall of real album covers behind the hero.
@@ -55,9 +53,8 @@ const PER_ROW = 12;
 
 /**
  * The hero wall in motion: each row is its covers twice over, sliding by half its
- * width so the loop is seamless. Rows alternate direction. The whole wall pauses
- * when a mouse rests on a cover (WallPause), and stands still for reduced-motion settings
- * (see .wall-track in globals.css).
+ * width so the loop is seamless. Rows alternate direction. It never
+ * pauses on hover (owner's choice), and stands still for reduced-motion settings (see .wall-track in globals.css).
  */
 function MovingWall({ covers, sizes }: { covers: WallCover[]; sizes: string }) {
   const rows = Array.from({ length: ROWS }, (_, r) => {
@@ -69,7 +66,6 @@ function MovingWall({ covers, sizes }: { covers: WallCover[]; sizes: string }) {
 
   return (
     <div className="landing-wall wall-moving absolute inset-0 overflow-hidden bg-bg-base" aria-hidden="true">
-      <WallPause />
       {rows.map((row, r) => (
         <div key={r} className="wall-row">
           <div className={`wall-track ${r % 2 === 1 ? "wall-track-reverse" : ""}`}>

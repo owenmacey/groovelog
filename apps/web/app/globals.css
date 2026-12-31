@@ -224,10 +224,6 @@ img {
   width: calc(100cqw / var(--wall-cols) - var(--wall-gap));
   margin-right: var(--wall-gap);
 }
-/* Set by WallPause when a mouse rests on a cover. */
-.wall-moving.is-paused .wall-track {
-  animation-play-state: paused;
-}
 @keyframes wallDrift {
   from { transform: translate3d(0, 0, 0); }
   to { transform: translate3d(-50%, 0, 0); }
