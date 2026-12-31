@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { inferRouterOutputs } from "@trpc/server";
@@ -79,8 +79,9 @@ function useRefreshComments(entryId: string) {
 /**
  * The conversation under an entry. `by` is whose entry it is, or null when it's your own.
  * `inFeed` is for opening it under a post: no big heading, and it comes into view by itself.
+ * `writing` puts the cursor in the box. On an entry's own page, a link ending in #write does the same.
  */
-export function Comments({ entryId, by, inFeed = false }: { entryId: string; by: string | null; inFeed?: boolean }) {
+export function Comments({ entryId, by, inFeed = false, writing = false }: { entryId: string; by: string | null; inFeed?: boolean; writing?: boolean }) {
   const { data: me, isLoading: meLoading } = trpc.auth.me.useQuery();
   const query = trpc.comment.list.useInfiniteQuery({ entryId }, { getNextPageParam: (page) => page.nextCursor });
   // The first page holds the newest, so later pages go on top.
@@ -91,13 +92,23 @@ export function Comments({ entryId, by, inFeed = false }: { entryId: string; by:
 
   // The page is filled in after it opens, so a link to #comments, or to one comment, has to scroll itself.
   const sectionRef = useRef<HTMLElement>(null);
+  const formRef = useRef<HTMLDivElement>(null);
   const loaded = !query.isLoading;
+  const [cameToWrite, setCameToWrite] = useState(false);
   useEffect(() => {
     if (inFeed) {
-      if (loaded) sectionRef.current?.scrollIntoView({ block: "nearest" });
+      if (!loaded) return;
+      // The comments have just pushed the box down. The middle of the screen is clear of a phone's keyboard.
+      if (formRef.current?.contains(document.activeElement)) formRef.current.scrollIntoView({ block: "center" });
+      else sectionRef.current?.scrollIntoView({ block: "nearest" });
       return;
     }
     const { hash } = window.location;
+    if (loaded && hash === "#write") {
+      setCameToWrite(true);
+      sectionRef.current?.scrollIntoView();
+      return;
+    }
     if (!loaded || !/^#comment(s$|-)/.test(hash)) return;
     // One from further back isn't on the page yet, so start at the top of the comments.
     (document.getElementById(hash.slice(1)) ?? sectionRef.current)?.scrollIntoView();
@@ -132,6 +143,12 @@ export function Comments({ entryId, by, inFeed = false }: { entryId: string; by:
               ))}
             </ul>
           )}
+        </>
+      )}
+
+      {/* In the feed the box is there from the start, so it can take the cursor before the comments arrive. */}
+      {(loaded ? !query.isError || comments.length > 0 : inFeed && !!me) && (
+        <>
           {me?.bannedAt ? (
             <p className="mt-4 text-text-secondary">
               Your account is blocked from posting. If you think that’s a mistake, write to{" "}
@@ -141,7 +158,7 @@ export function Comments({ entryId, by, inFeed = false }: { entryId: string; by:
               .
             </p>
           ) : me ? (
-            <CommentForm entryId={entryId} me={me} first={count === 0} by={by} />
+            <CommentForm formRef={formRef} entryId={entryId} me={me} first={loaded && count === 0} by={by} writing={writing || cameToWrite} />
           ) : (
             !meLoading && <LoggedOut count={count} />
           )}
@@ -407,15 +424,19 @@ function CommentLike({ comment, onSaved }: { comment: CommentData; onSaved: () =
 }
 
 function CommentForm({
+  formRef,
   entryId,
   me,
   first,
   by,
+  writing,
 }: {
+  formRef: React.RefObject<HTMLDivElement>;
   entryId: string;
   me: { username: string; displayName: string; avatarUrl: string | null };
   first: boolean;
   by: string | null;
+  writing: boolean;
 }) {
   /** Goes up after each post, which starts a fresh, empty box. */
   const [posted, setPosted] = useState(0);
@@ -427,8 +448,13 @@ function CommentForm({
     },
   });
 
+  // Here rather than in the box, which is replaced after each post and shouldn't take the cursor again.
+  useLayoutEffect(() => {
+    if (writing) formRef.current?.querySelector("textarea")?.focus();
+  }, [writing, formRef]);
+
   return (
-    <div className="mt-4 grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3">
+    <div ref={formRef} className="mt-4 grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3">
       <UserAvatar user={me} size="md" />
       <CommentBox
         key={posted}

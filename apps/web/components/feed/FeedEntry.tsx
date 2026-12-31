@@ -9,6 +9,7 @@ import { useLike } from "@/components/entry/useLike";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { AlbumLine, CommentPreview, PostActions, PostCover, PostHeader } from "./PostParts";
+import { usePostComments } from "./usePostComments";
 
 type Post = inferRouterOutputs<AppRouter>["feed"]["list"]["items"][number];
 type Entry = Extract<Post, { kind: "entry" }>["entry"];
@@ -20,7 +21,7 @@ type Entry = Extract<Post, { kind: "entry" }>["entry"];
 export function FeedEntry({ entry }: { entry: Entry }) {
   const { id, user, album, overallRating, reviewBody, publishedAt, commentCount, tracks, favouriteTrack } = entry;
   const like = useLike({ entryId: id, isLiked: entry.isLiked, likeCount: entry.likeCount });
-  const [commentsOpen, setCommentsOpen] = useState(false);
+  const comments = usePostComments();
   const { data: me } = trpc.auth.me.useQuery();
   const review = reviewBody?.trim();
   // Their own pick if they made one, or else whatever they rated highest.
@@ -40,8 +41,8 @@ export function FeedEntry({ entry }: { entry: Entry }) {
         albumTitle={album.title}
         by={user.displayName}
         commentCount={commentCount}
-        commentsOpen={commentsOpen}
-        onToggleComments={() => setCommentsOpen((open) => !open)}
+        commentsOpen={comments.open}
+        onToggleComments={comments.toggle}
         like={like}
       />
       <AlbumLine album={album} rating={overallRating} />
@@ -53,8 +54,8 @@ export function FeedEntry({ entry }: { entry: Entry }) {
           <span className="text-text-primary">{best.join(", ")}</span>
         </p>
       )}
-      {!commentsOpen && <CommentPreview comment={entry.topComment} count={commentCount} onOpen={() => setCommentsOpen(true)} />}
-      {commentsOpen && <Comments entryId={id} by={me?.username === user.username ? null : user.displayName} inFeed />}
+      {!comments.open && <CommentPreview comment={entry.topComment} count={commentCount} onOpen={comments.read} />}
+      {comments.open && <Comments entryId={id} by={me?.username === user.username ? null : user.displayName} inFeed writing={comments.writing} />}
     </article>
   );
 }
