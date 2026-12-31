@@ -8,7 +8,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy Policy"
-      intro="What Groovelog collects, what’s public, who else handles it, and what you can ask for. The short version: we keep what’s needed to run your log, we don’t sell it, and there are no ads or trackers."
+      intro="What Groovelog collects, what’s public, who else handles it, and what you can ask for. The short version: we keep what’s needed to run your log, we don’t sell it, there are no ads, and we count visits without cookies."
     >
       <Section title="What we collect">
         <ul>
@@ -31,6 +31,11 @@ export default function PrivacyPage() {
           <li>
             <strong>The robot check:</strong> when you sign up, Cloudflare Turnstile looks at information about your browser and
             device to tell people from bots.
+          </li>
+          <li>
+            <strong>Visits:</strong> which pages are opened and when, the site or link that led there, a rough location (country, region and
+            city), and the type of device and browser. Vercel, which hosts the site, counts these for us. They aren’t linked to your account
+            or your name, and we remove codes, invite names and search words from page addresses first.
           </li>
         </ul>
       </Section>
@@ -59,11 +64,12 @@ export default function PrivacyPage() {
         <ul>
           <li>to run Groovelog: your log, your profile, feeds, and album suggestions;</li>
           <li>to keep accounts secure and keep out spam and bots;</li>
+          <li>to see how many people visit, which pages they read and how they found Groovelog;</li>
           <li>to check reported comments and accounts, and block accounts that break the rules;</li>
           <li>to email you a link to confirm your address or, if you ask, to reset your password, and to contact you about your account if we need to.</li>
         </ul>
         <p>
-          We don’t sell your information, show ads, or use third-party analytics or advertising trackers. We don’t send
+          We don’t sell your information, show ads, or use advertising trackers, and we don’t follow you to other sites. We don’t send
           marketing email.
         </p>
       </Section>
@@ -71,7 +77,7 @@ export default function PrivacyPage() {
       <Section title="Who else handles it">
         <p>Groovelog runs on a few services that process data on its behalf:</p>
         <ul>
-          <li><strong>Vercel</strong> hosts the site and stores profile pictures.</li>
+          <li><strong>Vercel</strong> hosts the site, stores profile pictures and counts visits. To tell one visitor from another it uses a code made from the visit itself, which it discards after 24 hours.</li>
           <li><strong>Neon</strong> hosts the database.</li>
           <li>A <strong>Redis</strong> caching service keeps short-lived copies of music data and album suggestions.</li>
           <li><strong>Cloudflare</strong> runs the robot check at sign-up.</li>
@@ -89,7 +95,7 @@ export default function PrivacyPage() {
       <Section title="Cookies">
         <p>
           Groovelog sets one cookie of its own: the sign-in cookie that keeps you logged in. Cloudflare may set its own cookie
-          during the robot check, and Spotify may set its own if you press play on a song. Groovelog has no advertising or analytics cookies.
+          during the robot check, and Spotify may set its own if you press play on a song. Groovelog has no advertising cookies, and counting visits doesn’t use any.
         </p>
       </Section>
 

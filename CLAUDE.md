@@ -184,6 +184,11 @@ The first-run flow from `PRODUCT.md`: **create account → music preferences →
 - In the album editor and the welcome flow's album sheet, each song has a play button (`components/entry/SongButton.tsx`, the icon and the title together, so it's easy to tap) that opens one Spotify embedded player in the bottom bar (`components/entry/SnippetPlayer.tsx`, `lib/spotify-player.ts`). Nothing loads from Spotify until someone presses play; the Privacy page says so, so keep it that way.
 - The player's look, and its "Get Spotify" message after a preview, are Spotify's and can't be restyled.
 
+### Visitor counts (31 Dec 2026)
+- Vercel Web Analytics, no cookies (`components/layout/VisitorCounts.tsx`, in the root layout). It has to be switched on in the Vercel dashboard, and needs a deployment after that. The free plan covers 50,000 events a month and shows the last month.
+- **Everything after the "?" is removed before sending**, except `ref` and `utm_*`, because it can hold password-reset codes, invite names or search words. A new page with something private in its path needs a line there too. Nothing is sent from localhost, previews or `/reports`.
+- For social posts, add `?ref=reddit` or similar to the link. The Privacy page describes all this.
+
 ### Being found by search engines and AI
 - **Album, entry and profile pages load their data on the server** (`lib/server-trpc.tsx`), so the words are in the HTML; AI crawlers don't run JavaScript and used to see only the menu. It waits 3 seconds at most, then leaves the rest to the browser. Song, artist and Browse pages still load in the browser. Never prefetch `auth.me`: it holds the member's email.
 - **The address is www.groovelog.live** (the bare one forwards to it). Use `SITE_URL` (`lib/site.ts`) for canonical links and the sitemap.

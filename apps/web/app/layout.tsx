@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Providers } from "@/components/layout/Providers";
+import { VisitorCounts } from "@/components/layout/VisitorCounts";
 import { Toaster } from "sonner";
 import { fontVariables } from "@/lib/fonts";
-import { Analytics } from "@vercel/analytics/next";
 
 import { SITE_URL as BASE_URL } from "@/lib/site";
 
@@ -52,7 +52,7 @@ export default function RootLayout({
             },
           }}
         />
-        <Analytics />
+        <VisitorCounts />
       </body>
     </html>
   );
