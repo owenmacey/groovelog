@@ -31,7 +31,7 @@ import {
   updateDraftSchema,
 } from "@groovelog/validators";
 import { protectedProcedure, publicProcedure, router, postingProcedure } from "../trpc";
-import { getSpotifyClient } from "../lib/spotify";
+import { getMusicClient } from "../lib/music-source";
 import { upsertAlbum, upsertArtist, upsertTrack } from "./catalog";
 import type { SpotifyTrackSimple } from "../lib/spotify";
 import { publicUserColumns } from "../lib/public-user";
@@ -168,7 +168,7 @@ export const entryRouter = router({
       let albumId: string;
 
       if (!existingAlbum || existingAlbum.tracks.length === 0) {
-        const spotify = getSpotifyClient(ctx.redis);
+        const spotify = getMusicClient(ctx.redis);
         const spotifyAlbum = await spotify.getAlbum(input.albumSpotifyId);
 
         const primaryArtist = spotifyAlbum.artists[0];

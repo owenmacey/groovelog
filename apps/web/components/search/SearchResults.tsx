@@ -243,10 +243,12 @@ function Loading() {
   );
 }
 
-/** Spotify can't be asked right now, so only albums we already know about were searched. */
+const SOURCE = process.env.NEXT_PUBLIC_MUSIC_SOURCE === "musicbrainz" ? "MusicBrainz" : "Spotify";
+
+/** The source can't be asked right now, so only albums we already know about were searched. */
 const Limited = ({ className }: { className?: string }) => (
   <p className={cn("text-sm text-text-secondary", className)} role="status">
-    Spotify isn’t answering right now, so these results may be missing some music.
+    {SOURCE} isn’t answering right now, so these results may be missing some music.
   </p>
 );
 
@@ -255,7 +257,7 @@ const Nothing = ({ query, limited = false }: { query: string; limited?: boolean 
     title={`Nothing found for “${query}”.`}
     body={
       limited
-        ? "Spotify isn’t answering right now, so only some albums can be found. Try again later, or clear the search to pick from the covers."
+        ? `${SOURCE} isn’t answering right now, so only some albums can be found. Try again later, or clear the search to pick from the covers.`
         : "Check the spelling, or clear the search to pick from the covers."
     }
   />

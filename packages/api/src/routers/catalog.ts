@@ -3,11 +3,12 @@ import { TRPCError } from "@trpc/server";
 import { eq, and, inArray, isNotNull, desc, gte, sql } from "drizzle-orm";
 import { artists, albums, tracks, albumEntries } from "@groovelog/db";
 import type { DB } from "@groovelog/db";
+import { usesMusicBrainz } from "@groovelog/validators/discover";
 import { router, publicProcedure } from "../trpc";
 import { NO_RATINGS, getRatingDistribution, getRatingStats, getUserRatings } from "../lib/community";
 import { savedAlbums, searchLocal } from "../lib/local-search";
+import { getMusicClient } from "../lib/music-source";
 import {
-  getSpotifyClient,
   getBestImage,
   normalizeAlbumType,
 } from "../lib/spotify";
@@ -137,6 +138,17 @@ async function withRatings<T>(
   }));
 }
 
+type LocalResults = Awaited<ReturnType<typeof searchLocal>>;
+
+/** MusicBrainz finds no songs or photos and doesn't know what's popular here, so what we already have goes first. */
+function addLocal(results: LocalResults, local: LocalResults) {
+  const have = new Set(local.albums.map((a) => a.album.spotifyId));
+  results.albums = [...local.albums, ...results.albums.filter((a) => !have.has(a.album.spotifyId))].slice(0, 30);
+  const known = new Set(local.artists.map((a) => a.spotifyId));
+  results.artists = [...local.artists, ...results.artists.filter((a) => !known.has(a.spotifyId))].slice(0, 12);
+  results.tracks = local.tracks;
+}
+
 /** Ratings for albums that may not be in our database yet. */
 async function rateBySpotifyId<T extends { album: { spotifyId: string } }>(ctx: Parameters<typeof withRatings>[0], rows: T[]) {
   const saved = await savedAlbums(ctx.db, rows.map((r) => r.album.spotifyId));
@@ -158,7 +170,7 @@ export const catalogRouter = router({
     .input(z.object({ query: z.string().trim().min(1).max(200) }))
     .query(async ({ input, ctx }) => {
       const query = input.query.toLowerCase().replace(/\s+/g, " ");
-      const found = await getSpotifyClient(ctx.redis)
+      const found = await getMusicClient(ctx.redis)
         .search(query, "album,artist,track")
         .catch(() => null);
 
@@ -172,7 +184,7 @@ export const catalogRouter = router({
             })),
             // Artists without a photo are nearly always lookalike or empty profiles.
             artists: (found.artists?.items ?? [])
-              .filter((a) => a.images?.length)
+              .filter((a) => a.images?.length || usesMusicBrainz)
               .map((a) => ({ spotifyId: a.id, name: a.name, imageUrl: a.images?.[0]?.url ?? null })),
             tracks: (found.tracks?.items ?? []).map((t) => ({
               spotifyId: t.id,
@@ -183,6 +195,7 @@ export const catalogRouter = router({
             })),
           }
         : await searchLocal(ctx.db, query);
+      if (found && usesMusicBrainz) addLocal(results, await searchLocal(ctx.db, query));
 
       return { ...results, albums: await rateBySpotifyId(ctx, results.albums), limited: !found };
     }),
@@ -221,7 +234,7 @@ export const catalogRouter = router({
     )
     .query(async ({ input, ctx }) => {
       const offset = input.cursor ?? 0;
-      const spotify = getSpotifyClient(ctx.redis);
+      const spotify = getMusicClient(ctx.redis);
       const searchResult = await spotify.search(input.query, input.type, offset).catch(() => null);
       if (!searchResult) {
         // Everything we have comes back at once, so there's never a next page.
@@ -304,7 +317,7 @@ export const catalogRouter = router({
   getAlbum: publicProcedure
     .input(z.object({ spotifyId: z.string().min(1) }))
     .query(async ({ input, ctx }) => {
-      const spotify = getSpotifyClient(ctx.redis);
+      const spotify = getMusicClient(ctx.redis);
       const spotifyAlbum = await spotify.getAlbum(input.spotifyId);
 
       const primaryArtist = spotifyAlbum.artists[0];
@@ -349,7 +362,7 @@ export const catalogRouter = router({
   getTrack: publicProcedure
     .input(z.object({ spotifyId: z.string().min(1) }))
     .query(async ({ input, ctx }) => {
-      const spotify = getSpotifyClient(ctx.redis);
+      const spotify = getMusicClient(ctx.redis);
       const spotifyTrack = await spotify.getTrack(input.spotifyId);
 
       const primaryArtist = spotifyTrack.artists[0];
@@ -375,7 +388,7 @@ export const catalogRouter = router({
   getArtist: publicProcedure
     .input(z.object({ spotifyId: z.string().min(1) }))
     .query(async ({ input, ctx }) => {
-      const spotify = getSpotifyClient(ctx.redis);
+      const spotify = getMusicClient(ctx.redis);
       const spotifyArtist = await spotify.getArtist(input.spotifyId);
       const artist = await upsertArtist(ctx, spotifyArtist);
       return { artist, followerCount: spotifyArtist.followers?.total ?? null };
@@ -395,7 +408,7 @@ export const catalogRouter = router({
       const offset = input.cursor ?? 0;
       const limit = input.limit;
 
-      const spotify = getSpotifyClient(ctx.redis);
+      const spotify = getMusicClient(ctx.redis);
       const spotifyArtist = await spotify.getArtist(input.spotifyId);
       const artist = await upsertArtist(ctx, spotifyArtist);
 

@@ -19,7 +19,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/lib/moderation.test.ts"
+    "test": "tsx --test src/lib/*.test.ts",
+    "match-musicbrainz": "tsx src/scripts/match-musicbrainz.ts"
   },
   "dependencies": {
     "@groovelog/db": "workspace:*",

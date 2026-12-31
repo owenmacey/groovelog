@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { RatingInput } from "@/components/rating/RatingInput";
+import { isSpotifyId } from "@/lib/spotify-id";
 import { SongButton } from "./SongButton";
 
 export interface TrackItem {
@@ -57,7 +58,7 @@ export function TrackRatingsList({
                       title={t.title}
                       isPlaying={playingId === t.spotifyId}
                       isOpen={openId === t.spotifyId}
-                      onPress={() => onPlay(t)}
+                      onPress={isSpotifyId(t.spotifyId) ? () => onPlay(t) : undefined}
                     />
                     <RatingInput
                       label={`Your rating for ${t.title}`}

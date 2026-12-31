@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { and, desc, eq, isNotNull, ne, sql } from "drizzle-orm";
+import { MUSICBRAINZ_IDS, usesMusicBrainz } from "@groovelog/validators/discover";
 import { getDb, albumEntries, albums, artists, ratings, tracks, users } from "@groovelog/db";
 
 /**
@@ -154,7 +155,11 @@ function cleanTitle(title: string): string {
 
 /** The curated covers. Async so callers can treat it like the other loaders. */
 export async function getCuratedCovers(): Promise<WallCover[]> {
-  return CURATED_COVERS;
+  if (!usesMusicBrainz) return CURATED_COVERS;
+  return CURATED_COVERS.flatMap((c) => {
+    const mbid = MUSICBRAINZ_IDS.get(c.key.slice(3));
+    return mbid ? [{ ...c, coverUrl: `https://coverartarchive.org/release-group/${mbid}/front-250` }] : [];
+  });
 }
 
 export async function getSpotifyToken(): Promise<string | null> {

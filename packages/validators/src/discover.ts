@@ -14,16 +14,28 @@ export interface WallAlbum {
  * is instant and never comes back half empty. Import from "@groovelog/validators/discover", so the list
  * stays out of pages that don't use it.
  *
- * discover-data.json holds albums as [Spotify id, title, artist, cover, year], genres as
+ * discover-data.json holds albums as [Spotify id, title, artist, cover, year, MusicBrainz id], genres as
  * [name, album ids] with the best known first, and artists as [Spotify id, name, photo].
  */
 
 const IMAGE = "https://i.scdn.co/image/";
 
+// Next puts the value in at build time. Declared here because this package has no Node types.
+declare const process: { env: Record<string, string | undefined> };
+
+/** The one switch for the backup: album details, covers and search come from MusicBrainz instead of Spotify. */
+export const usesMusicBrainz = process.env.NEXT_PUBLIC_MUSIC_SOURCE === "musicbrainz";
+
+/** MusicBrainz's id for each hand-picked album, by Spotify id. */
+export const MUSICBRAINZ_IDS = new Map((data.albums as string[][]).flatMap((a) => (a[5] ? [[a[0]!, a[5]] as const] : [])));
+
+const cover = (image: string, mbid: string | undefined) =>
+  usesMusicBrainz && mbid ? `https://coverartarchive.org/release-group/${mbid}/front-250` : IMAGE + image;
+
 const byId = new Map<string, WallAlbum>(
-  (data.albums as string[][]).map(([id, title, artist, cover, year]) => [
+  (data.albums as string[][]).map(([id, title, artist, image, year, mbid]) => [
     id!,
-    { spotifyId: id!, title: title!, artist: artist!, coverUrl: IMAGE + cover!, year: year! },
+    { spotifyId: id!, title: title!, artist: artist!, coverUrl: cover(image!, mbid), year: year! },
   ])
 );
 const genres = new Map(

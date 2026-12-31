@@ -1,9 +1,9 @@
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { albumEntries, albums, artists, userMusicPreferences } from "@groovelog/db";
 import { ONBOARDING_GENRES, savePreferencesInputSchema } from "@groovelog/validators";
-import { GENRES, WELL_KNOWN_ARTISTS, discoverAlbums, discoverByArtist, type WallAlbum } from "@groovelog/validators/discover";
+import { GENRES, WELL_KNOWN_ARTISTS, discoverAlbums, discoverByArtist, usesMusicBrainz, type WallAlbum } from "@groovelog/validators/discover";
 import { protectedProcedure, router, type Context } from "../trpc";
-import { getSpotifyClient } from "../lib/spotify";
+import { getMusicClient } from "../lib/music-source";
 import type { SpotifyAlbumSimple } from "../lib/spotify";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -76,7 +76,7 @@ const REISSUE = /\b(deluxe|edition|remaster(ed)?|anniversary|expanded|super)\b/i
  * hand-picked list fills in.
  */
 async function artistAlbums(ctx: WallContext, artist: { id: string; name: string }, lookups: { left: number }): Promise<WallAlbum[]> {
-  const cacheKey = `artist:albums:v1:${artist.id}`;
+  const cacheKey = `artist:albums:v1:${usesMusicBrainz ? "musicbrainz:" : ""}${artist.id}`;
   const cached = await cacheGet(ctx.redis, cacheKey);
   if (cached) return JSON.parse(cached) as WallAlbum[];
 
@@ -86,7 +86,7 @@ async function artistAlbums(ctx: WallContext, artist: { id: string; name: string
 
   let items: SpotifyAlbumSimple[];
   try {
-    const found = await getSpotifyClient(ctx.redis).search(`artist:"${artist.name.replace(/"/g, "")}"`, "album");
+    const found = await getMusicClient(ctx.redis).search(`artist:"${artist.name.replace(/"/g, "")}"`, "album");
     items = found.albums?.items ?? [];
   } catch {
     // Most likely it's limiting us. Stop asking for the rest of this wall.
@@ -122,7 +122,7 @@ async function genreAlbums(ctx: WallContext, genre: string, lookups: { left: num
   if (lookups.left <= 0) return [];
   lookups.left--;
   try {
-    const found = await getSpotifyClient(ctx.redis).search(genre.toLowerCase(), "album");
+    const found = await getMusicClient(ctx.redis).search(genre.toLowerCase(), "album");
     return (found.albums?.items ?? [])
       .filter(
         (a) =>
@@ -162,7 +162,7 @@ async function nameArtists(ctx: WallContext, ids: string[]): Promise<{ id: strin
   }
   await mapLimit(ids.filter((id) => !names.has(id)), 2, async (id) => {
     try {
-      names.set(id, (await getSpotifyClient(ctx.redis).getArtist(id)).name);
+      names.set(id, (await getMusicClient(ctx.redis).getArtist(id)).name);
     } catch {
       // Left out of the wall.
     }

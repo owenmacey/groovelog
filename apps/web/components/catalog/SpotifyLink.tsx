@@ -1,3 +1,4 @@
+import { isSpotifyId } from "@/lib/spotify-id";
 import { cn } from "@/lib/utils";
 
 /**
@@ -5,6 +6,7 @@ import { cn } from "@/lib/utils";
  * back, their icon (unaltered, white on dark, at least 21px) and one of their approved wordings, of which this is one.
  */
 export function SpotifyLink({ type, id, name, className }: { type: "album" | "track" | "artist"; id: string; name: string; className?: string }) {
+  if (!isSpotifyId(id)) return null;
   return (
     <a
       href={`https://open.spotify.com/${type}/${encodeURIComponent(id)}`}

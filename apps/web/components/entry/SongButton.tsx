@@ -14,11 +14,17 @@ export function SongButton({
   isPlaying: boolean;
   /** It's the song in the player, playing or not. */
   isOpen: boolean;
-  /** Plays the song's preview, or pauses it. */
-  onPress: () => void;
+  /** Plays the song's preview, or pauses it. Left out when Spotify doesn't have the song, which leaves only the title. */
+  onPress: (() => void) | undefined;
   titleClassName?: string;
   className?: string;
 }) {
+  if (!onPress)
+    return (
+      <span className={cn("flex min-h-12 w-full min-w-0 items-center pl-3", className)}>
+        <span className={cn("min-w-0 break-words py-2 text-[15px] leading-snug", titleClassName)}>{title}</span>
+      </span>
+    );
   const Icon = isPlaying ? Pause : Play;
   return (
     <button

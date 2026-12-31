@@ -12,6 +12,7 @@ import type { SheetTrack } from "@/components/landing/EntrySheet";
 import { FavouriteSelect } from "@/components/entry/FavouriteSelect";
 import { SnippetPlayer, useSnippetPlayer } from "@/components/entry/SnippetPlayer";
 import { SongButton } from "@/components/entry/SongButton";
+import { isSpotifyId } from "@/lib/spotify-id";
 import { Button } from "@/components/ui/Button";
 import { formatRating } from "@/lib/utils";
 import { ShareCardButton } from "@/components/share/ShareCardDialog";
@@ -242,7 +243,7 @@ export function AlbumSheet({
                         className="-ml-3 w-[calc(100%+0.75rem)]"
                         isPlaying={player.isPlaying && player.track?.spotifyId === t.id}
                         isOpen={player.track?.spotifyId === t.id}
-                        onPress={() => player.press({ spotifyId: t.id, title: t.title })}
+                        onPress={isSpotifyId(t.id) ? () => player.press({ spotifyId: t.id, title: t.title }) : undefined}
                       />
                     )}
                   />
