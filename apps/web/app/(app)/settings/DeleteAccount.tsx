@@ -33,7 +33,7 @@ export function DeleteAccount({ username }: { username: string }) {
     >
       <p className="text-lg font-semibold text-text-primary">Delete @{username} for good?</p>
       <ul className="mt-3 list-disc space-y-1.5 pl-5 text-[15px] leading-relaxed text-text-secondary">
-        <li>Your profile, log, drafts, ratings, reviews, comments, likes and follows are deleted.</li>
+        <li>Your profile, log, drafts, Listen later list, ratings, reviews, comments, likes and follows are deleted.</li>
         <li>Other people’s comments on your entries go too, and so do replies to your comments.</li>
         <li>Your username becomes free for anyone to take.</li>
         <li>We can’t undo this or get anything back for you.</li>

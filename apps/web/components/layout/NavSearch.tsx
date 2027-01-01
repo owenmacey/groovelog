@@ -127,7 +127,7 @@ export function NavSearch() {
           setOpen(true);
         }}
         onKeyDown={onKeyDown}
-        className="h-9 w-52 rounded-sm border border-border-default bg-bg-elevated pl-9 pr-3 text-sm text-text-primary transition-colors placeholder:text-text-secondary hover:border-border-strong focus:border-accent-gold focus:outline-none focus:ring-1 focus:ring-accent-gold xl:w-72"
+        className="h-9 w-52 rounded-sm border border-border-default bg-bg-elevated pl-9 pr-3 text-sm text-text-primary transition-colors placeholder:text-text-secondary hover:border-border-strong focus:border-accent-gold focus:outline-none focus:ring-1 focus:ring-accent-gold xl:w-60"
       />
 
       {open && (

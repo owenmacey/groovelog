@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
 import { Heart, MessageCircle, Send } from "lucide-react";
+import { ListenLaterButton } from "@/components/catalog/ListenLaterButton";
 import type { useLike } from "@/components/entry/useLike";
 import { HalfStarRating } from "@/components/rating/HalfStarRating";
 import { ShareCardButton } from "@/components/share/ShareCardDialog";
@@ -93,9 +94,10 @@ export function PostCover({ entryId, label, coverUrl, like }: { entryId: string;
 const ICON_BUTTON =
   "inline-flex h-12 min-w-12 items-center justify-center gap-1.5 rounded-sm px-2.5 text-[15px] font-semibold text-text-primary transition-colors hover:text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-gold";
 
-/** Like, comment and share, for one entry. The comment button opens the comments under the post. */
+/** Like, comment, share and listen later, for one entry. The comment button opens the comments under the post. */
 export function PostActions({
   entryId,
+  albumSpotifyId,
   albumTitle,
   by,
   commentCount,
@@ -104,6 +106,7 @@ export function PostActions({
   like,
 }: {
   entryId: string;
+  albumSpotifyId: string;
   albumTitle: string;
   by: string;
   commentCount: number;
@@ -113,7 +116,7 @@ export function PostActions({
 }) {
   const whose = `${by}’s entry for ${albumTitle}`;
   return (
-    <div className="-ml-2.5 mt-1 flex items-center">
+    <div className="-mx-2.5 mt-1 flex items-center">
       <button
         type="button"
         aria-pressed={like.liked}
@@ -139,6 +142,7 @@ export function PostActions({
         <Send className="h-[22px] w-[22px]" aria-hidden />
         <span className="sr-only">Share {whose}</span>
       </ShareCardButton>
+      <ListenLaterButton iconOnly albumSpotifyId={albumSpotifyId} albumTitle={albumTitle} className={cn(ICON_BUTTON, "ml-auto")} />
     </div>
   );
 }

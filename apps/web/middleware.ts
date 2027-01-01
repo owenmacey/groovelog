@@ -41,6 +41,7 @@ export const config = {
     "/settings/:path*",
     "/settings",
     "/drafts",
+    "/listen-later",
     "/welcome",
     "/invite",
     "/reports",

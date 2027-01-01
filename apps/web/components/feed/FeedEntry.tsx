@@ -38,6 +38,7 @@ export function FeedEntry({ entry }: { entry: Entry }) {
       </div>
       <PostActions
         entryId={id}
+        albumSpotifyId={album.spotifyId}
         albumTitle={album.title}
         by={user.displayName}
         commentCount={commentCount}

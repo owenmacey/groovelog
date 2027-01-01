@@ -436,6 +436,23 @@ export const userTopTracks = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.position] }), uniqueIndex("user_top_tracks_user_track_uniq").on(t.userId, t.trackId)]
 );
 
+// ─── Listen later ─────────────────────────────────────────────────────────────
+// Albums a member wants to hear. Private to them. Publishing an entry for one takes it off.
+
+export const listenLater = pgTable(
+  "listen_later",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    albumId: text("album_id")
+      .notNull()
+      .references(() => albums.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.albumId] })]
+);
+
 // ─── Relations ────────────────────────────────────────────────────────────────
 
 export const usersRelations = relations(users, ({ many }) => ({

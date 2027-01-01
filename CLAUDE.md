@@ -32,7 +32,7 @@ pnpm 9 monorepo with Turborepo. Node 20+.
 `apps/web/middleware.ts` only checks for the Better Auth session cookie (`better-auth.session_token`, or `__Secure-` prefixed in production). It redirects logged-out visitors away from members-only routes and logged-in visitors away from `/login` and `/register`.
 
 ### Data model (`packages/db/src/schema.ts`)
-`users`, `sessions`, `accounts`, `verifications` (Better Auth), `follows`, `artists`, `albums`, `tracks`, `album_entries`, `ratings`, `entry_likes`, `entry_comments`, `comment_likes`, `comment_reports`, `user_reports`, `user_top_tracks`, `feed_events`.
+`users`, `sessions`, `accounts`, `verifications` (Better Auth), `follows`, `artists`, `albums`, `tracks`, `album_entries`, `ratings`, `entry_likes`, `entry_comments`, `comment_likes`, `comment_reports`, `user_reports`, `user_top_tracks`, `listen_later`, `feed_events`.
 
 - An **album entry** (`album_entries`) is one user's log of one album: `status` draft|published, `overallRating`, `reviewBody`, `listenedAt`, `publishedAt`. One per user per album.
 - **Ratings** (`ratings`) have `targetType` track|album and an optional `albumEntryId`.
@@ -183,6 +183,11 @@ The first-run flow from `PRODUCT.md`: **create account → music preferences →
 ### Song snippets (DONE, live)
 - In the album editor and the welcome flow's album sheet, each song has a play button (`components/entry/SongButton.tsx`, the icon and the title together, so it's easy to tap) that opens one Spotify embedded player in the bottom bar (`components/entry/SnippetPlayer.tsx`, `lib/spotify-player.ts`). Nothing loads from Spotify until someone presses play; the Privacy page says so, so keep it that way.
 - The player's look, and its "Get Spotify" message after a preview, are Spotify's and can't be restyled.
+
+### Listen later (built 31 Dec 2026)
+- A private list of albums to hear (`listen_later`, `routers/listen-later.ts`, `/listen-later`, `components/catalog/ListenLaterButton.tsx`). **The owner wants it private:** never show or count it for anyone else.
+- `entry.publish` takes the album off. Albums already in someone's log can't be saved.
+- `lib/ensure-album.ts` loads an album and its songs into our database when we don't have it; starting a draft uses it too.
 
 ### Visitor counts (31 Dec 2026)
 - Vercel Web Analytics, no cookies (`components/layout/VisitorCounts.tsx`, in the root layout). It has to be switched on in the Vercel dashboard, and needs a deployment after that. The free plan covers 50,000 events a month and shows the last month.

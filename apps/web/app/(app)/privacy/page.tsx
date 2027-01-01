@@ -20,7 +20,7 @@ export default function PrivacyPage() {
             <strong>Your profile:</strong> a bio and profile picture, if you add them.
           </li>
           <li>
-            <strong>What you do on Groovelog:</strong> albums you log, ratings, reviews, drafts, comments, likes, who you
+            <strong>What you do on Groovelog:</strong> albums you log, ratings, reviews, drafts, albums you save to listen to later, comments, likes, who you
             follow, comments and accounts you report, when you last opened your Activity page, and the artists and genres you pick when you
             sign up (used to suggest albums).
           </li>
@@ -55,7 +55,7 @@ export default function PrivacyPage() {
           who. If you report an account, that person isn’t told.
         </p>
         <p>
-          <strong>Private:</strong> your email address, password, drafts, the artists and genres you picked at sign-up, and
+          <strong>Private:</strong> your email address, password, drafts, your Listen later list, the artists and genres you picked at sign-up, and
           sign-in details.
         </p>
       </Section>

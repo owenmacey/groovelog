@@ -114,6 +114,7 @@ export function FeedGroup({ group }: { group: Group }) {
 
       <PostActions
         entryId={current.id}
+        albumSpotifyId={current.album.spotifyId}
         albumTitle={current.album.title}
         by={user.displayName}
         commentCount={current.commentCount}

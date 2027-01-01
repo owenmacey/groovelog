@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Search, Menu, X, Rss, Users, PenLine, UserPlus, LayoutGrid, Flag, Bell, Settings } from "lucide-react";
+import { Search, Menu, X, Rss, Users, PenLine, UserPlus, LayoutGrid, Flag, Bell, Bookmark, Settings } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { UserAvatar } from "@/components/social/UserAvatar";
 import { Button } from "@/components/ui/Button";
@@ -57,7 +57,7 @@ export function Navbar() {
           </Link>
 
           {/* Desktop nav links */}
-          <nav className="hidden items-center lg:flex xl:gap-1">
+          <nav className="hidden items-center lg:flex">
             <NavLink href="/search">
               <LayoutGrid className="h-3.5 w-3.5" />
               Browse
@@ -71,6 +71,10 @@ export function Navbar() {
                 <NavLink href="/search?type=people">
                   <Users className="h-3.5 w-3.5" />
                   People
+                </NavLink>
+                <NavLink href="/listen-later">
+                  <Bookmark className="h-3.5 w-3.5" />
+                  Listen later
                 </NavLink>
                 <NavLink href="/drafts">
                   <PenLine className="h-3.5 w-3.5" />
@@ -183,6 +187,12 @@ export function Navbar() {
               People
             </MobileNavLink>
             {user && (
+              <MobileNavLink href="/listen-later" onClick={closeMenu}>
+                <Bookmark className="h-4 w-4 shrink-0" />
+                Listen later
+              </MobileNavLink>
+            )}
+            {user && (
               <MobileNavLink href="/drafts" onClick={closeMenu}>
                 <PenLine className="h-4 w-4 shrink-0" />
                 Drafts
@@ -257,7 +267,7 @@ function NavLink({
       href={href}
       className={cn(
         // Between lg and xl there isn't room for the icons as well.
-        "flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 xl:px-3 max-xl:[&_svg]:hidden",
+        "flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 max-xl:[&_svg]:hidden",
         "text-sm text-text-secondary hover:text-text-primary hover:bg-bg-elevated",
         "transition-colors",
         className

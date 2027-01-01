@@ -150,12 +150,12 @@ Text in form fields is 16px on phones. Safari zooms the page in on anything smal
 
 ## Layout
 
-- **Page width:** `max-w-7xl` for the top bar, home page and Browse, `max-w-6xl` for profiles, entries, albums, songs and artists, `max-w-4xl` for the feed, Drafts and Settings.
+- **Page width:** `max-w-7xl` for the top bar, home page and Browse, `max-w-6xl` for profiles, entries, albums, songs and artists, `max-w-4xl` for the feed, Drafts and Settings. Listen later is `max-w-6xl`.
 - **Side margins:** `px-4`, then `px-6` from 640px.
 - **Breakpoints:** Tailwind's defaults. Phones come first. The full top bar appears from 1024px.
 - **Lists:** rows separated by lines, not boxes.
 - **Walls of covers:** edge to edge, almost touching. 3 across on phones, 5 on tablets, 8 on wide screens.
-- **Feed posts:** one centred column (31rem) on every screen: person, big square cover (edge to edge on phones), like/comment/share icons, album and rating, then their words. Several albums logged together are one post you swipe through, with small covers underneath to jump between them.
+- **Feed posts:** one centred column (31rem) on every screen: person, big square cover (edge to edge on phones), like/comment/share icons with the Listen later bookmark at the far right, album and rating, then their words. Several albums logged together are one post you swipe through, with small covers underneath to jump between them.
 - **Settings:** the name of each section on the left, its controls on the right, stacked on phones.
 
 ### Named Rules
@@ -209,6 +209,9 @@ Elevated background, thin border, label above, help or error text below. Focus s
 
 ### Dialogs
 A panel in the middle on wide screens, and one from the bottom on phones. Escape and the area outside both close it. Focus moves into it, and goes back to where it was afterwards.
+
+### Listen later
+A bookmark, gold and filled once saved. With words on album and entry pages, on its own in the feed. On Browse covers it shows on hover, and stays on saved ones; phones only see saved ones. It never shows for albums already in your log.
 
 ### Like, Comment and Follow
 Easy to find wherever a review or person is shown. Like and Comment have an icon and a word, never an icon alone.

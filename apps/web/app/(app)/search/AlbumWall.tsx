@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListenLaterOnCover } from "@/components/catalog/ListenLaterButton";
 import { WallCover, wallCoverClass } from "@/components/catalog/WallCover";
 import type { WallAlbum } from "@/components/onboarding/types";
 
@@ -13,7 +14,7 @@ export function AlbumWall({ albums, loggedIds }: { albums: WallAlbum[]; loggedId
         return (
           <li
             key={a.spotifyId}
-            className="wall-cover"
+            className="wall-cover group/tile relative"
             // The sweep only covers the first screen; anything further down is simply there.
             style={{ animationDelay: `${Math.min((i % 8) + Math.floor(i / 8), 12) * 30}ms` }}
           >
@@ -25,6 +26,7 @@ export function AlbumWall({ albums, loggedIds }: { albums: WallAlbum[]; loggedId
             >
               <WallCover album={a} logged={logged} eager={i < 24} />
             </Link>
+            <ListenLaterOnCover albumSpotifyId={a.spotifyId} albumTitle={a.title} />
           </li>
         );
       })}

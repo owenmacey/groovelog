@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { ListenLaterButton } from "@/components/catalog/ListenLaterButton";
 import { SpotifyLink } from "@/components/catalog/SpotifyLink";
 import { PageShell } from "@/components/layout/PageShell";
 import { Comments } from "@/components/entry/Comments";
@@ -86,6 +87,7 @@ export function EntryContent({ entryId }: { entryId: string }) {
         <LikeButton entryId={entryId} isLiked={entry.isLiked} likeCount={entry.likeCount} by={user.displayName} />
       )}
       {isPublished && <ShareCardButton entryId={entryId} albumTitle={album.title} className={action} />}
+      {!isOwner && <ListenLaterButton albumSpotifyId={album.spotifyId} albumTitle={album.title} className={action} />}
       {isOwner && (
         <Link href={`/album/${album.spotifyId}?log=1`} className={action}>
           <Pencil className="h-4 w-4" aria-hidden />

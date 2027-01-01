@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { BackButton } from "@/components/layout/BackButton";
+import { ListenLaterButton } from "@/components/catalog/ListenLaterButton";
 import { MemberScore } from "@/components/catalog/MemberScore";
 import { SpotifyLink } from "@/components/catalog/SpotifyLink";
 import { PageShell } from "@/components/layout/PageShell";
@@ -139,13 +140,20 @@ export function AlbumContent({ spotifyId, autoLog = false }: { spotifyId: string
         </div>
       </div>
     ) : (
-      <Button
-        className="h-12 rounded-sm px-6 text-base font-semibold"
-        loading={openEditor.isPending}
-        onClick={() => openEditor.mutate({ albumSpotifyId: spotifyId })}
-      >
-        {mine.data ? "Continue your draft" : "Log this album"}
-      </Button>
+      <div className="flex flex-wrap gap-2.5">
+        <Button
+          className="h-12 rounded-sm px-6 text-base font-semibold"
+          loading={openEditor.isPending}
+          onClick={() => openEditor.mutate({ albumSpotifyId: spotifyId })}
+        >
+          {mine.data ? "Continue your draft" : "Log this album"}
+        </Button>
+        <ListenLaterButton
+          albumSpotifyId={spotifyId}
+          albumTitle={album.title}
+          className="inline-flex h-12 items-center gap-2 rounded-sm border border-border-default bg-bg-elevated px-5 text-base font-semibold text-text-primary transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-gold"
+        />
+      </div>
     );
 
   return (

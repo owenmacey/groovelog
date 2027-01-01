@@ -6,6 +6,7 @@ import {
   artists,
   entryLikes,
   feedEvents,
+  listenLater,
   ratings,
   tracks,
   users,
@@ -31,9 +32,7 @@ import {
   updateDraftSchema,
 } from "@groovelog/validators";
 import { protectedProcedure, publicProcedure, router, postingProcedure } from "../trpc";
-import { getMusicClient } from "../lib/music-source";
-import { upsertAlbum, upsertArtist, upsertTrack } from "./catalog";
-import type { SpotifyTrackSimple } from "../lib/spotify";
+import { ensureAlbum } from "../lib/ensure-album";
 import { publicUserColumns } from "../lib/public-user";
 import { usernameIs } from "../lib/username";
 import { checkContent } from "../lib/moderation";
@@ -159,45 +158,7 @@ export const entryRouter = router({
   getOrCreateDraft: postingProcedure
     .input(getOrCreateDraftSchema)
     .mutation(async ({ input, ctx }) => {
-      // Ensure album + tracks are in the DB. Skip Spotify if already fully loaded.
-      const existingAlbum = await ctx.db.query.albums.findFirst({
-        where: eq(albums.spotifyId, input.albumSpotifyId),
-        with: { tracks: true, artist: true },
-      });
-
-      let albumId: string;
-
-      if (!existingAlbum || existingAlbum.tracks.length === 0) {
-        const spotify = getMusicClient(ctx.redis);
-        const spotifyAlbum = await spotify.getAlbum(input.albumSpotifyId);
-
-        const primaryArtist = spotifyAlbum.artists[0];
-        if (!primaryArtist) {
-          throw new TRPCError({ code: "NOT_FOUND", message: "Album has no artist" });
-        }
-
-        const artist = await upsertArtist(ctx, {
-          ...primaryArtist,
-          genres: spotifyAlbum.genres,
-          popularity: spotifyAlbum.popularity,
-        });
-        const album = await upsertAlbum(ctx, spotifyAlbum, artist.id);
-        albumId = album.id;
-
-        const trackItems = (spotifyAlbum.tracks?.items ?? []).filter(
-          (t): t is SpotifyTrackSimple => t !== null
-        );
-        for (const spotifyTrack of trackItems) {
-          const trackArtist = spotifyTrack.artists[0] ?? primaryArtist;
-          const trackArtistId =
-            trackArtist.id === primaryArtist.id
-              ? artist.id
-              : (await upsertArtist(ctx, trackArtist)).id;
-          await upsertTrack(ctx, spotifyTrack, albumId, trackArtistId);
-        }
-      } else {
-        albumId = existingAlbum.id;
-      }
+      const albumId = await ensureAlbum(ctx, input.albumSpotifyId);
 
       const existing = await ctx.db.query.albumEntries.findFirst({
         where: and(
@@ -392,14 +353,18 @@ export const entryRouter = router({
       }
 
       const isFirstPublish = entry.publishedAt === null;
-      await ctx.db
-        .update(albumEntries)
-        .set({
-          status: "published",
-          publishedAt: isFirstPublish ? new Date() : entry.publishedAt,
-          updatedAt: new Date(),
-        })
-        .where(eq(albumEntries.id, input.entryId));
+      await ctx.db.transaction(async (tx) => {
+        await tx
+          .update(albumEntries)
+          .set({
+            status: "published",
+            publishedAt: isFirstPublish ? new Date() : entry.publishedAt,
+            updatedAt: new Date(),
+          })
+          .where(eq(albumEntries.id, input.entryId));
+        // They've heard it now, so it comes off their Listen later list.
+        await tx.delete(listenLater).where(and(eq(listenLater.userId, ctx.user.id), eq(listenLater.albumId, entry.albumId)));
+      });
 
       // Feed event — non-blocking
       try {
